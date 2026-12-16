@@ -2,7 +2,7 @@
 (() => {
   const C = CRM, S = C.S, $ = C.$, esc = C.esc;
   const ui = S.ui; Object.assign(ui, { kan:{p:'atacado', tag:'', resp:'', temp:'', sem:false, q:'', lim:{}, ord:C.ls.get('fetely-kan-ord','auto')}, tar:{tab:'Atrasadas', dono:'', p:'', tp:''}, fila:{quem:null, open:null, lim:40, msg:{}}, mk:{balde:'', tag:'', novo:false}, ficha:null, cfg:{tab:'etapas'}, busca:'' });
-  const NAV = [['inicio','Início'],['fila','Fila do dia'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo']];
+  const NAV = [['inicio','Início'],['fila','Fila do dia'],['conversas','Conversas'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo']];
   const rowsAll = () => [...S.rows.values()].filter(r => !r.z);
   const tempDot = r => `<span class="dot t-${C.temp(r)}" title="${C.temp(r)}"></span>`;
   const chipTag = r => `<span class="chip tag">${esc(r.g||'A definir')}</span>`;
@@ -216,7 +216,7 @@
     const vz=estadoVazio(); const fn=VIEWS[S.route]||vInicio; const sc=$('.kan')?.scrollLeft; const keep = ae && ae.id && v.contains(ae) ? [ae.id, ae.selectionStart] : null;
     v.innerHTML = vz || fn();
     if (sc) { const k=$('.kan'); if (k) k.scrollLeft=sc; } if (keep){ const n=document.getElementById(keep[0]); if (n){ n.focus(); try{ n.setSelectionRange(keep[1],keep[1]); }catch(e){} } } };
-  CRM.abrirFicha = abrirFicha; CRM.desenhaFicha = desenhaFicha;
+  CRM.abrirFicha = abrirFicha; CRM.desenhaFicha = desenhaFicha; CRM.VIEWS = VIEWS;
 
   /* ---------------- eventos ---------------- */
   document.addEventListener('click', async ev => { const a=ev.target.closest('[data-act]'); if (!a){ if (ev.target.classList.contains('drawer')){ ui.ficha=null; $('#drawer').hidden=true; } return; }
