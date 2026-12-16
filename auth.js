@@ -8,7 +8,7 @@
   const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
   function telaLogin(msg) {
-    side.style.display = 'none';
+    side.style.display = 'none'; document.querySelector('.app').style.gridTemplateColumns = 'minmax(0,1fr)';
     view.innerHTML = `<form class="panel login" id="fLogin">
       <div class="eyebrow">Fetély · uso interno</div><h1>CRM e atendimento</h1>
       <p class="muted">Digite seu e-mail da Fetély. Você recebe um link para entrar, sem senha.</p>
