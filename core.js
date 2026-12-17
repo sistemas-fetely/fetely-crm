@@ -70,7 +70,7 @@ const CRM = (() => {
     const ciclo = c.n>=2 && c.ult>c.pri ? Math.max(15, Math.round((c.ult-c.pri)/DAY/(c.n-1))) : regras().ciclo; const x=dias/ciclo;
     return {n:c.n, t:c.t||0, ult:c.ult, pri:c.pri, canal:c.c||'', dias, ciclo, medido:c.n>=2 && c.ult>c.pri, ticket:(c.t||0)/c.n, x, saude: x<=1?'ok':x<=1.25?'atencao':x<=1.5?'risco':'critico'}; }
   function status(r){ const e=etapa(r.e); if (!e) return stObj('lead'); const b=String(e.balde||'');
-    const cp=compras(r); if (cp && !(r.p==='sac' && e.tipo==='aberta')) return stObj({ok:'cliente',atencao:'recompra',risco:'risco',critico:'inativo'}[cp.saude]);
+    const cp=compras(r); if (cp && cp.canal==='B2B' && !(r.p==='sac' && e.tipo==='aberta')) return stObj({ok:'cliente',atencao:'recompra',risco:'risco',critico:'inativo'}[cp.saude]);
     if (r.p==='sac') return stObj(e.tipo==='aberta'?'sac':'cliente');
     if (r.p==='carteira') return stObj(e.tipo==='perdido'?'inativo':e.id==='carteira_janela'?'recompra':'cliente');
     if (r.p==='reativacao') return stObj(e.tipo==='perdido'?'perdido':e.tipo==='ganho'?'lead':'reativ');

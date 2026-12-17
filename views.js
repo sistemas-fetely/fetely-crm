@@ -2,7 +2,7 @@
 (() => {
   const C = CRM, S = C.S, $ = C.$, esc = C.esc;
   const ui = S.ui; Object.assign(ui, { kan:{p:'atacado', tag:'', resp:'', temp:'', sem:false, q:'', lim:{}, ord:C.ls.get('fetely-kan-ord','auto')}, tar:{tab:'Atrasadas', dono:'', p:'', tp:''}, fila:{quem:null, open:null, lim:40, msg:{}, tab:''}, cli:{q:'', seg:'', st:'', p:'', resp:'', ord:'ativ', lim:100}, mk:{balde:'', tag:'', novo:false}, ficha:null, cfg:{tab:'etapas'}, busca:'' });
-  const NAV = [['inicio','Início'],['fila','Central do dia'],['conversas','Conversas'],['clientes','Clientes'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo']];
+  const NAV = [['inicio','Início'],['fila','Central do dia'],['conversas','Conversas'],['clientes','Clientes'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo'],['sncf','Integração SNCF']];
   const rowsAll = () => [...S.rows.values()].filter(r => !r.z);
   const tempDot = r => `<span class="dot t-${C.temp(r)}" title="${C.temp(r)}"></span>`;
   const chipTag = r => `<span class="chip tag">${esc(r.g||'A definir')}</span>`;
@@ -59,7 +59,7 @@
   const FILAS=[['responder','Responder agora','Cliente escreveu e ainda não teve resposta'],['novos','Novos leads','Chegaram nos últimos 7 dias e ninguém atendeu'],['hoje','Follow-ups de hoje','Tarefas que vencem hoje'],['fechar','Perto de fechar','Seleção, call ou proposta em aberto'],['recompra','Recompra','Clientes que já passaram do ciclo de compra, do maior para o menor'],['vencidas','Vencidas','Tarefas atrasadas, das mais quentes para as mais frias'],['parados','Parados','Sem movimento na etapa além do limite e sem tarefa futura']];
   function filas(quem){ const ini=C.now(), fim=C.fimDeHoje(); const f={responder:[],novos:[],hoje:[],fechar:[],recompra:[],vencidas:[],parados:[]};
     for (const r of S.rows.values()){ if (r.z) continue; const e=C.etapa(r.e); if (!e) continue; if (quem && r.r!==quem && !(r.tk && r.tk.d===quem)) continue;
-      const cp=C.compras(r); if (cp ? (cp.saude==='atencao'||cp.saude==='risco') : r.e==='carteira_janela') f.recompra.push(r);
+      const cp=C.compras(r); if (cp && cp.canal==='B2B' ? (cp.saude==='atencao'||cp.saude==='risco') : r.e==='carteira_janela') f.recompra.push(r);
       if (e.tipo!=='aberta') continue;
       const ag=C.aguardando(r); if (ag) f.responder.push(r);
       if (!ag && C.status(r).id==='novo' && (r.cr||r.d||0)>ini-7*C.DAY) f.novos.push(r);
@@ -195,7 +195,7 @@
     const fatos=[['Responsável',r.r||'—'],['Origem',r.o||'—'],['Entrou em',C.fmtD(r.cr||r.d)],['Nesta etapa há',C.diasEtapa(r)+' d'],['Cliente falou',r.u?'há '+C.ha(r.u):'—'],['Respondemos',r.uf?'há '+C.ha(r.uf):'—'],['Valor',r.v?C.fmtR(r.v):'—'],
       ...FATOS.map(C.campo).filter(c=>c && !C.vazio(C.valorCampo(r,c))).map(c=>{ const v=C.valorCampo(r,c); return [c.nome, Array.isArray(v)?v.join(', '):c.tipo==='date'?String(v).split('-').reverse().join('/'):/valor/i.test(c.id)?C.fmtR(v):v]; })];
     const cp=C.compras(r); const pCompras=()=>cp?`<div class="panel"><div class="row" style="justify-content:space-between"><h3>Compras</h3><span class="chip ${SAUDE[cp.saude][1]}">${SAUDE[cp.saude][0]}</span></div><div class="fatos">${[['Pedidos',cp.n],['Total comprado',C.fmtR(cp.t)],['Ticket médio',C.fmtR(cp.ticket)],['Primeiro pedido',C.fmtD(cp.pri)],['Último pedido',C.fmtD(cp.ult)+' · há '+cp.dias+' d'],[cp.medido?'Ciclo médio':'Ciclo padrão',cp.ciclo+' d'],['Posição no ciclo',Math.round(cp.x*100)+'%']].map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Pedidos do SNCF (${esc(cp.canal)}), sem cancelados. Até 100% do ciclo está em dia; até 125%, hora de recomprar; até 150%, em risco; acima disso, inativo.</p></div>`:'';
-    const TABS=[['resumo','Resumo'],['dados','Dados do cliente'],['conversa','Conversa'],['historico','Histórico']];
+    const TABS=[['resumo','Resumo'],['dados','Dados do cliente'],['pedidos','Pedidos'],['conversa','Conversa'],['historico','Histórico']];
     const pResumo=()=>`
       <div class="panel"><div class="row" style="justify-content:space-between"><h3>Próxima ação</h3><button class="btn sm" data-act="fichaNova">${f.nova?'Cancelar':'Outra tarefa'}</button></div>
         ${f.nova?`<form data-form="novaTarefa" class="fields" style="margin-top:8px"><label class="f">O que fazer<input name="t" required maxlength="140"></label><label class="f">Tipo<select name="tp">${['WhatsApp','Ligação','E-mail','Follow-up','Interno'].map(x=>opt(x,'WhatsApp')).join('')}</select></label><label class="f">Quem<select name="d">${selPessoas(S.eu||r.r||'')}</select></label><label class="f">Quando<input type="date" name="v" required value="${new Date(Date.now()+864e5).toISOString().slice(0,10)}"></label><div style="align-self:end"><button class="btn pri">Criar</button></div></form>`:''}
@@ -235,7 +235,7 @@
             <div class="row" style="margin-top:8px">${movE.tipo==='perdido'?`<select id="motivo" aria-label="Motivo da perda">${opt('','','Motivo da perda…')}${(C.geral().motivos||[]).map(m=>opt(m,r.mp)).join('')}</select>`:''}<button class="btn pri" data-act="fichaMover" ${chk&&!chk.ok?'disabled':''}>Confirmar</button></div></div>`
           :`<div class="row" style="margin-top:8px"><select data-ch="fichaMov" aria-label="Mover para outro pipeline" class="sm">${opt('','','Mover para outro pipeline…')}${C.pipelines().filter(p=>p.id!==r.p).map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).map(x=>opt(x.id,'',x.nome)).join('')}</optgroup>`).join('')}</select></div>`}</div>
       <div class="tabs">${TABS.map(([id,nome])=>`<button class="${f.tab===id?'on':''}" data-act="fichaTab" data-id="${id}">${nome}</button>`).join('')}</div>
-      ${f.tab==='dados'?pDados():f.tab==='conversa'?pConversa():f.tab==='historico'?pHist():pResumo()}</div>`;
+      ${f.tab==='dados'?pDados():f.tab==='pedidos'?(CRM.sncfPainel?CRM.sncfPainel(f,r):''):f.tab==='conversa'?pConversa():f.tab==='historico'?pHist():pResumo()}</div>`;
     if (keepScroll) el.firstElementChild.scrollTop=keepScroll; }
 
   /* ---------------- Tarefas ---------------- */
@@ -323,7 +323,7 @@
     else if (act==='cliMais'){ ui.cli.lim+=200; CRM.render(true); }
     else if (act==='resRapida'){ const i=a.closest('form')?.querySelector('input[name=res]'); if (i){ i.value=a.dataset.v; i.focus(); } }
     else if (act==='tkRapida'){ const h=Number(a.dataset.h)||24; await C.criarTarefa(id,{t:'Falar com o cliente', tp:'WhatsApp', v:C.now()+h*3600}); C.toast('Próxima ação marcada'); if (ui.ficha && ui.ficha.id===id){ ui.ficha.neg=await C.getNeg(id); desenhaFicha(); } CRM.render(true); }
-    else if (act==='fichaTab'){ const f=ui.ficha; f.tab=id; desenhaFicha(); if (id==='conversa' && f.msgs===null) carregaMsgs(f); }
+    else if (act==='fichaTab'){ const f=ui.ficha; f.tab=id; desenhaFicha(); if (id==='conversa' && f.msgs===null) carregaMsgs(f); if (id==='pedidos' && CRM.sncfCarrega) CRM.sncfCarrega(f); }
     else if (act==='fichaPara'){ const f=ui.ficha; f.mov = f.mov===id ? '' : id; desenhaFicha(); }
     else if (act==='fichaCancelaMov'){ ui.ficha.mov=''; desenhaFicha(); }
     else if (act==='fichaAvancar'){ const f=ui.ficha; const ok=await C.mover(f.id, id, {}); if (ok){ f.mov=''; f.neg=await C.getNeg(f.id); desenhaFicha(); C.toast('Avançou para '+(C.etapa(id)?.nome||'')); CRM.render(true); } }
