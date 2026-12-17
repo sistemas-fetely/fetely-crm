@@ -26,7 +26,7 @@ const CRM = (() => {
   const campos = () => S.cfg.campos?.campos || [];
   const campo = id => campos().find(c => c.id===id);
   const geral = () => S.cfg.geral || {};
-  const regras = () => Object.assign({toques:3,quente:7,morno:30,frio:90,domingo:true,autoVarejo:true}, geral().regras||{});
+  const regras = () => Object.assign({toques:3,quente:7,morno:30,frio:90,domingo:true,autoVarejo:true,parado:10,espera:3}, geral().regras||{});
   const pessoas = () => (geral().responsaveis||[]).filter(r => r.ativo!==false).map(r => r.nome);
   const escritaKommo = () => !!(geral().kommo && geral().kommo.escrita);
 
@@ -57,6 +57,29 @@ const CRM = (() => {
   const modelo = id => ((S.cfg.cadencias?.modelos)||[]).find(m => m.id===id);
   function textoModelo(m, r){ if (!m) return ''; const nome=(r.n||'').split(' ')[0]; const ok = nome && !/^lead\b/i.test(r.n||'') && !/\d/.test(nome);
     return m.texto.replace(/\{nome\}/g, ok?nome:'').replace(/Oi\s*!/,'Oi!').replace(/Oi ,/,'Oi,').replace(/\{cidade\}/g,(r.c||'').split('/')[0]||'sua cidade').replace(/\{empresa\}/g, r.em||'sua loja').replace(/  +/g,' '); }
+
+
+  /* ---------- leitura comercial: segmento, status do cliente e alertas ---------- */
+  const SEG = {'Lojista (CNPJ)':['Lojista','s-loj'],'Decorador / Cerimonialista':['Decorador','s-dec'],'Revenda sem CNPJ':['Revenda','s-rev'],'Consumidor final (B2C)':['Consumidor','s-b2c'],'Outros':['Outros','s-out']};
+  function seg(r){ const g=r.g||'A definir'; const s=SEG[g]; if (s) return {nome:s[0], cls:s[1], full:g}; return g==='A definir' ? {nome:'Sem segmento', cls:'s-nd', full:g} : {nome:g, cls:'s-out', full:g}; }
+  /* O status é do cliente (onde ele está na relação com a Fetély), não da negociação. */
+  const STATUS = [['novo','Lead novo'],['lead','Lead em contato'],['neg','Em negociação'],['cliente','Cliente ativo'],['recompra','Hora de recomprar'],['sac','Em atendimento (SAC)'],['reativ','Em reativação'],['inativo','Cliente inativo'],['perdido','Perdido']];
+  const stObj = id => ({id, nome:(STATUS.find(x=>x[0]===id)||[id,id])[1], cls:'st-'+id});
+  function status(r){ const e=etapa(r.e); if (!e) return stObj('lead'); const b=String(e.balde||'');
+    if (r.p==='sac') return stObj(e.tipo==='aberta'?'sac':'cliente');
+    if (r.p==='carteira') return stObj(e.tipo==='perdido'?'inativo':e.id==='carteira_janela'?'recompra':'cliente');
+    if (r.p==='reativacao') return stObj(e.tipo==='perdido'?'perdido':e.tipo==='ganho'?'lead':'reativ');
+    if (e.tipo==='perdido') return stObj('perdido'); if (e.tipo==='ganho') return stObj('cliente');
+    if (b.startsWith('5')||b.startsWith('6')) return stObj('cliente');
+    if (b.startsWith('3')||b.startsWith('4')) return stObj('neg');
+    return stObj(!r.uf && !(r.tq||0) ? 'novo' : 'lead'); }
+  /* Cliente escreveu e ainda não teve resposta (só conta mensagens dos últimos dias). Devolve o horário da mensagem. */
+  function aguardando(r){ if (!r.u || !aberto(r)) return 0; if (r.uf && r.uf>=r.u) return 0; if (r.u < now()-regras().espera*DAY) return 0; return r.u; }
+  const diasEtapa = r => r.d ? Math.floor((now()-r.d)/DAY) : 0;
+  /* Negócio aberto parado na etapa além do limite: 1 = atenção, 2 = crítico. */
+  function parado(r){ const e=etapa(r.e); if (!e || e.tipo!=='aberta' || e.lote || r.z) return 0; const d=diasEtapa(r), lim=regras().parado; return d>=lim*2 ? 2 : d>=lim ? 1 : 0; }
+  function ha(ts){ if (!ts) return '—'; const s=Math.max(0, now()-ts); if (s<90) return 'agora'; if (s<3600) return Math.round(s/60)+' min'; if (s<DAY) return Math.round(s/3600)+' h'; if (s<14*DAY) return Math.round(s/DAY)+' d'; if (s<60*DAY) return Math.round(s/(7*DAY))+' sem'; return Math.round(s/(30*DAY))+' meses'; }
+  const iniciais = n => String(n||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
 
   /* ---------- banco ---------- */
   const chains = {};
@@ -137,7 +160,7 @@ const CRM = (() => {
     await saveRow(id, patch); paraKommo(S.rows.get(id),'campo',{campo:c.id,nome:c.nome,valor:v});
     if (c.core==='g' && regras().autoVarejo && r.p==='atacado' && /Consumidor final|sem CNPJ/i.test(v||'')){ const dest=etapasDe('varejo')[0]; if (dest){ await mover(id,dest.id,{por:'Regra de segmentação',forcar:true}); toast('Sem CNPJ ou consumidor final: foi para o Varejo.'); } } }
   async function novoNegocio(f){ const id='n'+uid(); const e=etapa(f.e); const t0=now();
-    const r={n:f.n,w:(f.w||'').replace(/\D/g,''),g:f.g||'A definir',p:e.p,e:e.id,r:f.r||S.eu||'',d:t0,a:t0,o:f.o||'Manual',tq:0};
+    const r={n:f.n,w:(f.w||'').replace(/\D/g,''),g:f.g||'A definir',p:e.p,e:e.id,r:f.r||S.eu||'',d:t0,a:t0,cr:t0,o:f.o||'Manual',tq:0}; if (f.em) r.em=f.em.trim(); if (f.c) r.c=f.c.trim();
     const nt=tarefaDaEtapa(e,r,t0); if (nt) r.tk=tkDe(nt);
     await saveNeg(id,{tarefas:nt?[nt]:[],hist:[{em:t0,por:S.eu||S.viewer||'',txt:'Negócio criado no CRM'}],notas:'',passos:{}});
     patchLocal(id,r); schedule(); try { await serial('idx/'+id, () => CRMDB.set('idx', id, r)); } catch(e2){ falha(e2); } return id; }
@@ -171,6 +194,6 @@ const CRM = (() => {
     S.ready=true; CRM.render(); carrega(); }
 
   return { S, $, esc, now, DAY, uid, BALDES, NCH, chunkOf, fmtD, fmtDH, fmtN, fmtR, ls, toast, etapas, pipelines, etapa, etapasDe, campos, campo, geral, regras, pessoas,
-    escritaKommo, prazo, ajustaDia, fimDeHoje, inicioDeHoje, temp, janela, aberto, semTarefa, valorCampo, vazio, faltando, checklist, donoDe, cadenciaDe, modelo, textoModelo,
+    escritaKommo, seg, status, STATUS, aguardando, diasEtapa, parado, ha, iniciais, prazo, ajustaDia, fimDeHoje, inicioDeHoje, temp, janela, aberto, semTarefa, valorCampo, vazio, faltando, checklist, donoDe, cadenciaDe, modelo, textoModelo,
     upsert, saveRow, getNeg, saveNeg, getDet, criarTarefa, concluirTarefa, podeMover, mover, salvarCampo, novoNegocio, schedule, start, falha, render(){}, semanaId, mesId };
 })();

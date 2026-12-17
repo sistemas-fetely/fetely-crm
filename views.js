@@ -1,11 +1,12 @@
 /* Fetély CRM — telas de trabalho. */
 (() => {
   const C = CRM, S = C.S, $ = C.$, esc = C.esc;
-  const ui = S.ui; Object.assign(ui, { kan:{p:'atacado', tag:'', resp:'', temp:'', sem:false, q:'', lim:{}, ord:C.ls.get('fetely-kan-ord','auto')}, tar:{tab:'Atrasadas', dono:'', p:'', tp:''}, fila:{quem:null, open:null, lim:40, msg:{}}, mk:{balde:'', tag:'', novo:false}, ficha:null, cfg:{tab:'etapas'}, busca:'' });
-  const NAV = [['inicio','Início'],['fila','Fila do dia'],['conversas','Conversas'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo']];
+  const ui = S.ui; Object.assign(ui, { kan:{p:'atacado', tag:'', resp:'', temp:'', sem:false, q:'', lim:{}, ord:C.ls.get('fetely-kan-ord','auto')}, tar:{tab:'Atrasadas', dono:'', p:'', tp:''}, fila:{quem:null, open:null, lim:40, msg:{}, tab:''}, cli:{q:'', seg:'', st:'', p:'', resp:'', ord:'ativ', lim:100}, mk:{balde:'', tag:'', novo:false}, ficha:null, cfg:{tab:'etapas'}, busca:'' });
+  const NAV = [['inicio','Início'],['fila','Central do dia'],['conversas','Conversas'],['clientes','Clientes'],['pipelines','Pipelines'],['tarefas','Tarefas'],['cadencias','Cadências'],['marketing','Marketing'],null,['config','Configurações'],['kommo','Integração Kommo']];
   const rowsAll = () => [...S.rows.values()].filter(r => !r.z);
   const tempDot = r => `<span class="dot t-${C.temp(r)}" title="${C.temp(r)}"></span>`;
   const chipTag = r => `<span class="chip tag">${esc(r.g||'A definir')}</span>`;
+  const chipSeg = r => { const g=C.seg(r); return `<span class="chip seg ${g.cls}" title="${esc(g.full)}">${esc(g.nome)}</span>`; };
   const nomeDe = r => esc(r.n || r.em || 'Sem nome');
   const waLink = r => r.w ? `https://wa.me/${r.w.length<=11?'55':''}${r.w}` : '';
   const kommoLink = r => (r.k&&r.k.length) ? `https://${(S.cfg.kommo&&S.cfg.kommo.subdominio)||'thomer'}.kommo.com/leads/detail/${r.k[0]}` : '';
@@ -15,7 +16,7 @@
   const TR = {quente:0, morno:1, frio:2, gelado:3};
 
   function nav(){ const mine=S.eu; const fim=C.fimDeHoje(); let fila=0, atras=0;
-    for (const r of S.rows.values()){ if (r.z||!r.tk) continue; if (r.tk.v<=fim && (!mine || r.tk.d===mine)) fila++; if (r.tk.v<C.now()) atras++; }
+    for (const r of S.rows.values()){ if (r.z) continue; const meu=!mine || r.r===mine || (r.tk&&r.tk.d===mine); if (meu && C.aguardando(r)) fila++; if (!r.tk) continue; if (meu && r.tk.v>=C.now() && r.tk.v<=fim) fila++; if (r.tk.v<C.now()) atras++; }
     $('#nav').innerHTML = NAV.map(n => n ? `<a href="#${n[0]}" class="${S.route===n[0]?'on':''}">${n[1]}${n[0]==='fila'&&fila?`<span class="cnt">${C.fmtN(fila)}</span>`:n[0]==='tarefas'&&atras?`<span class="cnt">${C.fmtN(atras)}</span>`:''}</a>` : '<hr>').join('');
     const eu=$('#eu'); const html = opt('', S.eu, 'Escolha seu nome') + C.pessoas().map(p => opt(p, S.eu)).join(''); if (eu.dataset.h!==html){ eu.innerHTML=html; eu.dataset.h=html; } }
 
@@ -42,7 +43,7 @@
     return `<div class="top"><div><div class="eyebrow">Visão de gestão</div><h1>Início</h1></div>
       <div class="row"><input type="search" id="busca" placeholder="Buscar nome, loja ou telefone" value="${esc(ui.busca)}" data-in="busca" style="min-width:240px"><button class="btn pri" data-act="novo">Novo negócio</button></div></div>
     ${achados.length?`<div class="panel">${achados.map(r=>`<div class="row" style="padding:4px 0">${tempDot(r)}<a href="#" data-act="ficha" data-id="${esc(r.id)}">${nomeDe(r)}</a>${chipTag(r)}<span class="chip">${esc(C.etapa(r.e)?.nome||'')}</span><span class="muted small">${esc(r.c||'')}</span></div>`).join('')}</div>`:''}
-    <div class="grid g4">${[['Negócios',rows.length],['Em aberto',abertos],['Quentes (7 dias)',quentes],['Tarefas atrasadas',atr],['Tarefas de hoje',hoje],['Abertos sem tarefa',sem]].map(([l,n],i)=>`<div class="panel"><div class="eyebrow">${l}</div><div class="num"${i===3&&n?' style="color:var(--bad)"':''}>${C.fmtN(n)}</div></div>`).join('')}</div>
+    <div class="grid g4">${[['Negócios',rows.length],['Em aberto',abertos],['Quentes (7 dias)',quentes],['Aguardando resposta',rows.filter(C.aguardando).length,1],['Tarefas atrasadas',atr,1],['Tarefas de hoje',hoje],['Abertos sem próxima ação',sem,1],['Abertos sem responsável',rows.filter(r=>C.aberto(r)&&!r.r).length,1],['Parados na etapa',rows.filter(C.parado).length,1]].map(([l,n,al])=>`<div class="panel"><div class="eyebrow">${l}</div><div class="num"${al&&n?' style="color:var(--bad)"':''}>${C.fmtN(n)}</div></div>`).join('')}</div>
     <div class="panel scroll"><h2>Baldes por segmento</h2><table class="heat" style="min-width:640px;margin-top:8px"><thead><tr><th>Balde</th>${tags.map(t=>`<th style="text-align:center;white-space:normal">${esc(t)}</th>`).join('')}<th class="n">Total</th><th>Temperatura</th></tr></thead><tbody>
       ${C.BALDES.map(b=>{ const t=tb[b]||{quente:0,morno:0,frio:0,gelado:0}; const tt=t.quente+t.morno+t.frio+t.gelado||1; return `<tr><td class="nowrap"><b>${b}</b></td>${tags.map(g=>cel(b,g)).join('')}<td class="n"><b>${C.fmtN(totB(b))}</b></td><td><div class="bar" title="quente ${t.quente} · morno ${t.morno} · frio ${t.frio} · gelado ${t.gelado}">${['quente','morno','frio','gelado'].map(k=>`<i class="t-${k}" style="width:${t[k]/tt*100}%"></i>`).join('')}</div><div class="small muted">${t.quente} quentes · ${t.morno} mornos</div></td></tr>`; }).join('')}</tbody></table></div>
     <div class="grid g2">
@@ -52,30 +53,69 @@
     </div>
     <div class="panel scroll"><h2>Tempo parado na etapa</h2><p class="small muted" style="margin:2px 0 8px">Média de dias que os negócios abertos estão na etapa atual.</p><table><thead><tr><th>Pipeline</th><th>Etapa</th><th class="n">Negócios</th><th class="n">Dias (média)</th></tr></thead><tbody>${C.etapas().filter(e=>parado[e.id]).map(e=>`<tr><td>${esc(C.pipelines().find(p=>p.id===e.p)?.nome||'')}</td><td>${esc(e.nome)}</td><td class="n">${C.fmtN(parado[e.id].n)}</td><td class="n">${(parado[e.id].s/parado[e.id].n).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`; }
 
-  /* ---------------- Fila do dia ---------------- */
-  function filaItens(){ const quem = ui.fila.quem ?? (S.eu||''); const fim=C.fimDeHoje();
-    return rowsAll().filter(r => r.tk && (!quem || r.tk.d===quem)).map(r => { const j=C.janela(r); return {r, j, s: j ? j : 1e11 + TR[C.temp(r)]*1e10 + r.tk.v}; }).filter(x => x.j || x.r.tk.v<=fim).sort((a,b)=>a.s-b.s); }
-  function vFila(){ const quem = ui.fila.quem ?? (S.eu||''); const it=filaItens(); const jan=it.filter(x=>x.j).length;
-    return `<div class="top"><div><div class="eyebrow">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div><h1>Fila do dia</h1></div>
-      <label class="f">De quem<select data-ch="filaQuem">${opt('',quem,'Todo o time')}${C.pessoas().map(p=>opt(p,quem)).join('')}${[...new Set(rowsAll().filter(r=>r.tk).map(r=>r.tk.d))].filter(d=>d&&!C.pessoas().includes(d)).map(d=>opt(d,quem)).join('')}</select></label></div>
+  /* ---------------- Central do dia (execução) ---------------- */
+  const FILAS=[['responder','Responder agora','Cliente escreveu e ainda não teve resposta'],['novos','Novos leads','Chegaram nos últimos 7 dias e ninguém atendeu'],['hoje','Follow-ups de hoje','Tarefas que vencem hoje'],['fechar','Perto de fechar','Seleção, call ou proposta em aberto'],['recompra','Recompra','Clientes na janela de recompra'],['vencidas','Vencidas','Tarefas atrasadas, das mais quentes para as mais frias'],['parados','Parados','Sem movimento na etapa além do limite e sem tarefa futura']];
+  function filas(quem){ const ini=C.now(), fim=C.fimDeHoje(); const f={responder:[],novos:[],hoje:[],fechar:[],recompra:[],vencidas:[],parados:[]};
+    for (const r of S.rows.values()){ if (r.z) continue; const e=C.etapa(r.e); if (!e || e.tipo!=='aberta') continue; if (quem && r.r!==quem && !(r.tk && r.tk.d===quem)) continue;
+      const ag=C.aguardando(r); if (ag) f.responder.push(r);
+      if (!ag && C.status(r).id==='novo' && (r.cr||r.d||0)>ini-7*C.DAY) f.novos.push(r);
+      if (r.tk){ if (r.tk.v<ini) f.vencidas.push(r); else if (r.tk.v<=fim) f.hoje.push(r); }
+      if (!e.lote && String(e.balde||'').startsWith('4')) f.fechar.push(r);
+      if (r.e==='carteira_janela') f.recompra.push(r);
+      if (C.parado(r) && !(r.tk && r.tk.v>=ini)) f.parados.push(r); }
+    f.responder.sort((a,b)=>a.u-b.u); f.novos.sort((a,b)=>(b.cr||b.d||0)-(a.cr||a.d||0)); f.hoje.sort((a,b)=>a.tk.v-b.tk.v);
+    f.fechar.sort((a,b)=>(b.v||0)-(a.v||0) || ((a.tk?a.tk.v:9e12)-(b.tk?b.tk.v:9e12))); f.recompra.sort((a,b)=>(a.d||0)-(b.d||0));
+    f.vencidas.sort((a,b)=>TR[C.temp(a)]-TR[C.temp(b)] || b.tk.v-a.tk.v); f.parados.sort((a,b)=>(a.d||0)-(b.d||0)); return f; }
+  function vFila(){ const quem = ui.fila.quem ?? (S.eu||''); const f=filas(quem);
+    if (!ui.fila.tab || !f[ui.fila.tab]) ui.fila.tab=(FILAS.find(x=>f[x[0]].length)||FILAS[0])[0];
+    const tab=ui.fila.tab; const it=f[tab]; const info=FILAS.find(x=>x[0]===tab);
+    return `<div class="top"><div><div class="eyebrow">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div><h1>Central do dia</h1></div>
+      <div class="row"><label class="f">De quem<select data-ch="filaQuem">${opt('',quem,'Todo o time')}${C.pessoas().map(p=>opt(p,quem)).join('')}${[...new Set(rowsAll().filter(r=>r.tk).map(r=>r.tk.d))].filter(d=>d&&!C.pessoas().includes(d)).map(d=>opt(d,quem)).join('')}</select></label><button class="btn pri" data-act="novo" style="align-self:end">Novo negócio</button></div></div>
     ${!S.eu?'<div class="banner">Escolha seu nome no menu para ver só a sua fila.</div>':''}
-    <div class="grid g4"><div class="panel"><div class="eyebrow">Para fazer hoje</div><div class="num">${C.fmtN(it.length)}</div></div><div class="panel"><div class="eyebrow">Janela de 24 h aberta</div><div class="num" style="color:var(--hot)">${jan}</div><div class="small muted">mensagem livre; depois, só modelo aprovado</div></div></div>
-    <div class="panel">${it.slice(0,ui.fila.lim).map(({r,j})=>filaItem(r,j)).join('')||'<p class="muted">Nada para hoje. Boa!</p>'}
-      ${it.length>ui.fila.lim?`<div style="padding-top:10px"><button class="btn" data-act="filaMais">Mostrar mais (${it.length-ui.fila.lim})</button></div>`:''}</div>`; }
-  function filaItem(r,j){ const e=C.etapa(r.e); const open=ui.fila.open===r.id;
-    return `<div class="item"><div style="min-width:0"><div class="row">${tempDot(r)}<b><a href="#" data-act="ficha" data-id="${esc(r.id)}" style="color:inherit">${nomeDe(r)}</a></b>${chipTag(r)}<span class="chip">${esc(e?.nome||'')}</span>${j?`<span class="chip bad">janela até ${new Date(j*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}${(r.tq||0)?`<span class="chip warn">toque ${r.tq+1}</span>`:''}</div>
-      <div style="margin-top:3px">${esc(r.tk.t)} <span class="muted small">· ${esc(r.tk.tp||'')} · ${esc(r.tk.d||'')} · </span><span class="small">${due(r.tk)}</span></div>
+    <div class="filas">${FILAS.map(([id,nome])=>`<button class="fila-tile ${id===tab?'on':''} ${f[id].length&&(id==='responder'||id==='vencidas')?'al':''}" data-act="filaTab" data-id="${id}"><span class="num">${C.fmtN(f[id].length)}</span><span>${nome}</span></button>`).join('')}</div>
+    <div class="panel"><div class="row" style="justify-content:space-between"><h2>${info[1]}</h2><span class="small muted">${info[2]}</span></div>
+      ${it.slice(0,ui.fila.lim).map(r=>filaItem(r)).join('')||'<p class="muted" style="margin:10px 0 0">Nada nesta fila. Boa!</p>'}
+      ${it.length>ui.fila.lim?`<div style="padding-top:10px"><button class="btn" data-act="filaMais">Mostrar mais (${C.fmtN(it.length-ui.fila.lim)})</button></div>`:''}</div>`; }
+  function filaItem(r){ const e=C.etapa(r.e); const open=ui.fila.open===r.id; const j=C.janela(r); const ag=C.aguardando(r);
+    return `<div class="item"><div style="min-width:0"><div class="row">${tempDot(r)}<b><a href="#" data-act="ficha" data-id="${esc(r.id)}" style="color:inherit">${nomeDe(r)}</a></b>${chipSeg(r)}<span class="chip">${esc(e?.nome||'')}</span>${ag?`<span class="chip bad">aguardando há ${C.ha(ag)}</span>`:''}${j?`<span class="chip bad">janela até ${new Date(j*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}${(r.tq||0)?`<span class="chip warn">toque ${r.tq+1}</span>`:''}${r.v?`<span class="chip">${C.fmtR(r.v)}</span>`:''}</div>
+      <div class="small" style="margin-top:3px">${r.tk?`${esc(r.tk.t)} <span class="muted">· ${esc(r.tk.tp||'')} · ${esc(r.tk.d||'')} · </span>${due(r.tk)}`:'<span class="late">sem próxima ação</span>'}${r.r?'':' · <span class="late">sem responsável</span>'}<span class="muted"> · ${C.diasEtapa(r)} d na etapa${r.c?' · '+esc(r.c):''}</span></div>
       ${open?painelAtender(r,j):''}</div>
       <div><button class="btn ${open?'':'pri'} sm" data-act="filaAbrir" data-id="${esc(r.id)}">${open?'Fechar':'Atender'}</button></div></div>`; }
   function painelAtender(r,j){ const txt=ui.fila.msg[r.id]; const wa=waLink(r), kl=kommoLink(r);
     return `<div style="margin-top:8px;display:grid;gap:8px"><div class="msgbox"><div class="row" style="justify-content:space-between"><span class="eyebrow">Mensagem sugerida · ${j?'janela aberta: texto livre':'janela fechada: use um modelo aprovado'}</span><span class="row">${wa?`<a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}${kl?`<a class="btn sm" href="${esc(kl)}" target="_blank" rel="noopener">Abrir no Kommo</a>`:''}<button class="btn sm" data-act="copiar" data-id="${esc(r.id)}">Copiar</button></span></div>
       <textarea id="msg-${esc(r.id)}" data-in="filaMsg" data-id="${esc(r.id)}" placeholder="${txt===undefined?'Buscando sugestão…':'Sem sugestão para esta etapa. Escreva a mensagem.'}">${esc(txt||'')}</textarea></div>
-      ${formConcluir(r.id, r.tk.id)}</div>`; }
-  function formConcluir(id, tid){ return `<form data-form="concluir" data-id="${esc(id)}" data-tid="${esc(tid)}" style="display:grid;gap:8px"><label class="f">O que aconteceu (obrigatório)<input type="text" name="res" required maxlength="300" placeholder="Ex.: mandei o catálogo, disse que vê à noite"></label>
-      <div class="row"><select name="desf" aria-label="Desfecho"><option value="feito">Fiz e aguardo resposta</option><option value="respondeu">Cliente respondeu</option><option value="sem_resposta">Sem resposta (conta um toque)</option></select><button class="btn pri">Concluir tarefa</button></div></form>`; }
+      ${r.tk?formConcluir(r.id, r.tk.id):proxAcao(r.id)}</div>`; }
+  const RES_RAPIDAS=['Enviei mensagem','Enviei o catálogo','Liguei, não atendeu','Pediu retorno depois','Tirei dúvidas'];
+  function formConcluir(id, tid){ return `<form data-form="concluir" data-id="${esc(id)}" data-tid="${esc(tid)}" style="display:grid;gap:8px"><div class="f"><span>O que aconteceu (obrigatório)</span><input type="text" name="res" required maxlength="300" placeholder="Ex.: mandei o catálogo, disse que vê à noite"></div>
+      <div class="row">${RES_RAPIDAS.map(x=>`<button type="button" class="btn sm ghost" data-act="resRapida" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="row"><button class="btn pri" name="desf" value="feito">Fiz, aguardo resposta</button><button class="btn" name="desf" value="respondeu">Cliente respondeu</button><button class="btn" name="desf" value="sem_resposta" title="Conta um toque da cadência">Sem resposta</button></div></form>`; }
+  function proxAcao(id){ return `<div class="row"><span class="small muted">Próxima ação:</span>${[['Hoje',2],['Amanhã',24],['Em 3 dias',72],['Em 1 semana',168]].map(([l,h])=>`<button class="btn sm" data-act="tkRapida" data-id="${esc(id)}" data-h="${h}">${l}</button>`).join('')}</div>`; }
   async function sugestao(r){ let t=''; try { const det=await C.getDet(r.id); if (det && det.at && det.at.msg && !(r.tq||0)) t=det.at.msg; } catch(e){}
     if (!t){ const cad=C.cadenciaDe(r); const p=cad && cad.passos[Math.min(r.tq||0, cad.passos.length-1)]; if (p) t=C.textoModelo(C.modelo(p.modelo), r); }
     return t; }
+
+  /* ---------------- Clientes (lista) ---------------- */
+  const CLI_ORD=[['ativ','Atividade mais recente'],['msg','Última mensagem do cliente'],['valor','Maior valor'],['entrada','Entrada mais recente'],['nome','Nome (A–Z)']];
+  function vClientes(){ const k=ui.cli; const rows=rowsAll(); const q=k.q.trim().toLowerCase(), dg=q.replace(/\D/g,'');
+    const base=rows.filter(r => (!k.seg||(r.g||'A definir')===k.seg) && (!k.p||r.p===k.p) && (!k.resp||(k.resp==='—'?!r.r:r.r===k.resp)) &&
+      (!q || (r.n||'').toLowerCase().includes(q) || (r.em||'').toLowerCase().includes(q) || (r.c||'').toLowerCase().includes(q) || (dg.length>3 && (r.w||'').includes(dg))));
+    const cnt={}; for (const r of base){ const s=C.status(r).id; cnt[s]=(cnt[s]||0)+1; }
+    const ord={ativ:(a,b)=>(b.a||0)-(a.a||0), msg:(a,b)=>(b.u||0)-(a.u||0), valor:(a,b)=>(b.v||0)-(a.v||0), entrada:(a,b)=>entrada(b)-entrada(a), nome:(a,b)=>String(a.n||'').localeCompare(String(b.n||''),'pt-BR')}[k.ord]||((a,b)=>(b.a||0)-(a.a||0));
+    const l=base.filter(r=>!k.st||C.status(r).id===k.st).sort(ord); const resps=[...new Set(rows.map(r=>r.r).filter(Boolean))].sort();
+    return `<div class="top"><div><div class="eyebrow">Quem é, em que momento está e o que falta fazer</div><h1>Clientes</h1></div><button class="btn pri" data-act="novo">Novo negócio</button></div>
+    <div class="tabs"><button class="${!k.st?'on':''}" data-act="cliSt" data-id="">Todos <span class="small">(${C.fmtN(base.length)})</span></button>${C.STATUS.map(([id,nome])=>`<button class="${k.st===id?'on':''}" data-act="cliSt" data-id="${id}">${nome} <span class="small">(${C.fmtN(cnt[id]||0)})</span></button>`).join('')}</div>
+    <div class="panel row"><input type="search" placeholder="Buscar nome, loja, cidade ou telefone" value="${esc(k.q)}" data-in="cliQ" id="cliq" class="grow" style="min-width:200px">
+      <select data-ch="cliSeg" aria-label="Segmento">${opt('',k.seg,'Todos os segmentos')}${(C.geral().tags||[]).map(t=>opt(t,k.seg)).join('')}</select>
+      <select data-ch="cliP" aria-label="Pipeline">${opt('',k.p,'Todos os pipelines')}${C.pipelines().map(p=>opt(p.id,k.p,p.nome)).join('')}</select>
+      <select data-ch="cliResp" aria-label="Responsável">${opt('',k.resp,'Todos os responsáveis')}${opt('—',k.resp,'Sem responsável')}${resps.map(t=>opt(t,k.resp)).join('')}</select>
+      <select data-ch="cliOrd" aria-label="Ordenar">${CLI_ORD.map(([v,t])=>opt(v,k.ord,'Ordem: '+t)).join('')}</select></div>
+    <div class="panel scroll" style="padding:0"><table class="cli"><thead><tr><th>Cliente</th><th>Segmento</th><th>Status</th><th>Pipeline · etapa</th><th>Responsável</th><th>Cliente falou</th><th>Próxima ação</th><th class="n">Valor</th></tr></thead><tbody>
+      ${l.slice(0,k.lim).map(r=>{ const e=C.etapa(r.e); const st=C.status(r); const ag=C.aguardando(r); const pp=C.pipelines().find(p=>p.id===r.p);
+        return `<tr data-act="ficha" data-id="${esc(r.id)}"><td><div class="row" style="flex-wrap:nowrap">${tempDot(r)}<div style="min-width:0"><b>${nomeDe(r)}</b>${r.em&&r.em!==r.n?`<div class="small muted">${esc(r.em)}</div>`:''}${r.c?`<div class="small muted">${esc(r.c)}</div>`:''}</div></div></td>
+          <td>${chipSeg(r)}</td><td><span class="chip st ${st.cls}">${st.nome}</span></td><td><span class="small muted">${esc((pp?.nome||'').split(' · ')[0])}</span><br>${esc(e?.nome||'')}<span class="small muted"> · ${C.diasEtapa(r)} d</span></td>
+          <td>${r.r?esc(r.r):'<span class="late small">sem responsável</span>'}</td><td class="nowrap">${r.u?`${C.ha(r.u)}${ag?'<br><span class="late small">aguardando resposta</span>':''}`:'<span class="muted">—</span>'}</td>
+          <td>${r.tk?`<span class="small">${esc(r.tk.t)}</span><br><span class="small">${due(r.tk)}</span>`:(C.semTarefa(r)?'<span class="late small">sem próxima ação</span>':'<span class="muted">—</span>')}</td><td class="n">${r.v?C.fmtR(r.v):''}</td></tr>`; }).join('')||'<tr><td colspan="8" class="muted" style="padding:14px">Nenhum cliente neste filtro.</td></tr>'}</tbody></table></div>
+    ${l.length>k.lim?`<div><button class="btn" data-act="cliMais">Mostrar mais (${C.fmtN(l.length-k.lim)})</button></div>`:''}`; }
 
   /* ---------------- Pipelines (kanban) ---------------- */
   function filtra(r){ const k=ui.kan; if (k.tag && (r.g||'A definir')!==k.tag) return false; if (k.resp && (r.r||'')!==k.resp) return false; if (k.temp && C.temp(r)!==k.temp) return false; if (k.sem && !C.semTarefa(r)) return false;
@@ -92,7 +132,8 @@
       <select data-ch="kanOrd" aria-label="Ordenar">${ORDENS.map(([v,l])=>opt(v,k.ord,l)).join('')}</select>
       <label class="row"><input type="checkbox" data-ch="kanSem" ${k.sem?'checked':''}> Sem tarefa</label></div>
     <div class="kan">${ets.map(e=>{ const l=(by[e.id]||[]).sort(ordem(k.ord)); const lim=k.lim[e.id]||30; const sem=l.filter(C.semTarefa).length;
-      return `<section class="col" data-drop="${esc(e.id)}"><header><b>${esc(e.nome)}</b><span class="small muted">${C.fmtN(l.length)}</span></header><div class="row"><span class="chip">${esc(e.balde)}</span>${e.lote?'<span class="chip" title="Etapa trabalhada em lote pelo Marketing, sem tarefa individual">em lote</span>':''}${sem?`<span class="chip bad">${sem} sem tarefa</span>`:''}</div>
+      const tot=l.reduce((x,r)=>x+(Number(r.v)||0),0); const esp=l.filter(C.aguardando).length;
+      return `<section class="col k-${esc(e.tipo)}" data-drop="${esc(e.id)}"><header><b>${esc(e.nome)}</b><span class="small muted">${C.fmtN(l.length)}${tot?' · '+C.fmtR(tot):''}</span></header><div class="row tight">${e.lote?'<span class="chip" title="Etapa trabalhada em lote pelo Marketing, sem tarefa individual">em lote</span>':''}${esp?`<span class="chip bad">${esp} aguardando resposta</span>`:''}${sem?`<span class="chip bad">${sem} sem próxima ação</span>`:''}</div>
         ${l.slice(0,lim).map(card).join('')}${l.length>lim?`<button class="btn sm" data-act="kanMais" data-id="${esc(e.id)}">Ver mais (${l.length-lim})</button>`:''}</section>`; }).join('')}</div>`; }
   const ORDENS=[['auto','Ordem: prioridade (janela 24 h e tarefa)'],['entrada_desc','Entrada: mais recentes primeiro'],['entrada_asc','Entrada: mais antigos primeiro'],['etapa_desc','Na etapa: chegaram por último'],['etapa_asc','Na etapa: há mais tempo'],['msg_desc','Última mensagem do cliente'],['nome','Nome (A–Z)']];
   const entrada = r => r.cr || r.d || r.a || 0;
@@ -109,51 +150,86 @@
     if (o.startsWith('etapa')) return `na etapa desde ${C.fmtD(r.d)}`;
     if (o==='msg_desc') return r.u?`cliente escreveu ${C.fmtDH(r.u)}`:'sem mensagem do cliente';
     return ''; }
-  function card(r){ const ck=C.checklist(r); const j=C.janela(r); const dt=dataDoCard(r);
-    return `<article class="card" draggable="true" data-act="ficha" data-id="${esc(r.id)}"><div class="nm">${tempDot(r)}<span>${nomeDe(r)}</span></div><div class="row">${chipTag(r)}${r.r?`<span class="chip">${esc(r.r)}</span>`:''}${j?'<span class="chip bad">janela 24 h</span>':''}${ck.total&&ck.falta.length?`<span class="chip warn" title="Campos que faltam para avançar">ficha ${ck.total-ck.falta.length}/${ck.total}</span>`:''}</div>
-      ${r.tk?`<div class="small"><span class="muted">${esc(r.tk.t)} · </span>${due(r.tk)}</div>`:(C.semTarefa(r)?'<div class="small late">sem tarefa</div>':'')}${dt?`<div class="small muted">${esc(dt)}</div>`:''}</article>`; }
+  function card(r){ const ck=C.checklist(r); const j=C.janela(r); const dt=dataDoCard(r); const ag=C.aguardando(r); const pr=C.parado(r); const sem=C.semTarefa(r); const atr=r.tk&&r.tk.v<C.now();
+    const al=ag?'ag':sem?'sem':atr?'atr':pr?'par':''; const emp=r.em&&r.em!==r.n?r.em:''; const feito=ck.total-ck.falta.length;
+    return `<article class="card ${al?'al-'+al:''}" draggable="true" data-act="ficha" data-id="${esc(r.id)}">
+      <div class="nm">${tempDot(r)}<span class="t">${nomeDe(r)}</span>${r.v?`<span class="val">${C.fmtR(r.v)}</span>`:''}</div>
+      ${emp||r.c?`<div class="small muted ell">${[emp,r.c].filter(Boolean).map(esc).join(' · ')}</div>`:''}
+      <div class="row tight">${chipSeg(r)}${r.o&&r.o!=='Kommo'?`<span class="chip">${esc(r.o)}</span>`:''}${r.f?'<span class="chip good" title="Preencheu o formulário">form</span>':''}${j?'<span class="chip bad" title="Janela de 24 h aberta: mensagem livre">24 h</span>':''}${(r.tq||0)?`<span class="chip warn" title="Toques sem resposta">toque ${r.tq}</span>`:''}</div>
+      ${ag?`<div class="small late"><b>Aguardando resposta</b> · há ${C.ha(ag)}</div>`:r.tk?`<div class="small ell2"><span class="muted">${esc(r.tk.t)} · </span>${due(r.tk)}</div>`:(sem?'<div class="small late"><b>Sem próxima ação</b></div>':'')}
+      ${dt?`<div class="small muted">${esc(dt)}</div>`:''}
+      <div class="card-ft">${r.r?`<span class="av" title="Responsável: ${esc(r.r)}">${esc(C.iniciais(r.r))}</span>`:'<span class="av no" title="Sem responsável">?</span>'}<span class="${pr===2?'late':pr?'warnc':''}" title="Dias nesta etapa">${C.diasEtapa(r)} d na etapa</span>${r.u?`<span title="Última mensagem do cliente">cliente há ${C.ha(r.u)}</span>`:''}${ck.total?`<span class="pg ${ck.falta.length?'':'ok'}" title="Dados da etapa preenchidos: ${feito} de ${ck.total}"><i style="width:${Math.round(feito/ck.total*100)}%"></i></span>`:''}</div></article>`; }
 
-  /* ---------------- Ficha (gaveta) ---------------- */
-  async function abrirFicha(id){ const r=S.rows.get(id); if (!r) return; ui.ficha={id, neg:null, det:null, mov:'', conc:null, nova:false}; desenhaFicha();
+  /* ---------------- Ficha do cliente (gaveta) ---------------- */
+  async function abrirFicha(id){ const r=S.rows.get(id); if (!r) return; ui.ficha={id, neg:null, det:null, mov:'', conc:null, nova:false, tab:'resumo', msgs:null}; desenhaFicha();
     const [neg,det]=await Promise.all([C.getNeg(id), C.getDet(id)]); if (ui.ficha && ui.ficha.id===id){ ui.ficha.neg=neg; ui.ficha.det=det; desenhaFicha(); } }
+  async function carregaMsgs(f){ const r=S.rows.get(f.id); const sb=window.__fetelySupabase; const d=String(r.w||'').replace(/\D/g,''); const cond=[]; if (d.length>=8) cond.push('fone.like.%'+d.slice(-8)); if (r.kc) cond.push('kommo_contato.eq.'+Number(r.kc));
+    if (!sb || !cond.length){ f.msgs=[]; desenhaFicha(); return; }
+    try { const {data}=await sb.from('crm_wa_msgs').select('id,dir,ts,tipo,texto,origem,autor').or(cond.join(',')).order('ts',{ascending:false}).limit(80); f.msgs=(data||[]).reverse(); } catch(e){ f.msgs=[]; }
+    if (ui.ficha===f){ desenhaFicha(); const box=$('#drawer .cv-msgs'); if (box) box.scrollTop=box.scrollHeight; } }
+  /* Campo da ficha: opções curtas viram botões de um toque; o resto é campo simples. Tudo salva sozinho. */
   function inputCampo(r, c, miss){ const v=C.valorCampo(r,c); const a=`data-campo="${esc(c.id)}" class="${miss?'miss':''}"`; const o=c.opcoes||[];
-    if (c.tipo==='select') return `<select ${a}>${opt('',v??'','—')}${o.map(x=>opt(x,v)).join('')}${v&&!o.includes(v)?opt(v,v):''}</select>`;
-    if (c.tipo==='multi'){ const arr=Array.isArray(v)?v:[]; return `<div class="multi" data-multi="${esc(c.id)}">${o.map(x=>`<label><input type="checkbox" value="${esc(x)}" ${arr.includes(x)?'checked':''}>${esc(x)}</label>`).join('')}</div>`; }
-    if (c.tipo==='bool') return `<select ${a}>${opt('',v??'','—')}${opt('Sim',v)}${opt('Não',v)}</select>`;
-    return `<input ${a} type="${c.tipo==='number'?'number':c.tipo==='date'?'date':'text'}" value="${esc(v??'')}">`; }
+    const pills = ops => `<div class="pills ${miss?'miss':''}" data-pill="${esc(c.id)}">${ops.map(x=>`<button type="button" class="${String(v??'')===x?'on':''}" data-pv="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    if (c.tipo==='bool') return pills(['Sim','Não']);
+    if (c.tipo==='select'){ const ops=v&&!o.includes(v)?[...o,v]:o; return ops.length<=6 ? pills(ops) : `<select ${a}>${opt('',v??'','—')}${ops.map(x=>opt(x,v)).join('')}</select>`; }
+    if (c.tipo==='multi'){ const arr=Array.isArray(v)?v:[]; return `<div class="multi ${miss?'miss':''}" data-multi="${esc(c.id)}">${o.map(x=>`<label><input type="checkbox" value="${esc(x)}" ${arr.includes(x)?'checked':''}>${esc(x)}</label>`).join('')}</div>`; }
+    return `<input ${a} type="${c.tipo==='number'?'number':c.tipo==='date'?'date':'text'}" ${c.tipo==='number'?'inputmode="decimal"':''} value="${esc(v??'')}">`; }
+  const campoHtml = (r,c,miss) => `<div class="f ${c.tipo==='multi'||(c.tipo==='select'&&(c.opcoes||[]).length>3)?'larga':''}"><span>${esc(c.nome)}${miss?' <b class="late">· falta</b>':''}</span>${inputCampo(r,c,miss)}</div>`;
+  const FATOS=['cnpj','onde_vende','volume','frequencia','quando','decisor','linhas','instagram','pedido_num','pedido_valor','reposicao'];
   function desenhaFicha(){ const f=ui.ficha; const el=$('#drawer'); if (!f){ el.hidden=true; el.innerHTML=''; return; } const r=S.rows.get(f.id); if (!r){ el.hidden=true; return; }
+    const keepScroll=el.firstElementChild?el.firstElementChild.scrollTop:0;
     const e=C.etapa(r.e); const pip=C.pipelines().find(p=>p.id===r.p); const ck=C.checklist(r); const missIds=new Set(ck.falta.map(c=>c.id)); const neg=f.neg, det=f.det;
-    const usados=new Set(); const grupos=[]; for (const et of C.etapasDe(r.p)){ const ids=[...(et.obrig||[]),...(et.obrigEntrar||[]),...(et.opc||[])].filter(i=>!usados.has(i)&&C.campo(i)); ids.forEach(i=>usados.add(i)); if (ids.length) grupos.push([et.nome, ids.map(C.campo), et.id===r.e]); }
+    const st=C.status(r), sg=C.seg(r); const lista=C.etapasDe(r.p); const iAt=lista.findIndex(x=>x.id===r.e); const prox=lista.slice(iAt+1).find(x=>x.tipo!=='perdido');
+    const ag=C.aguardando(r), pr=C.parado(r), j=C.janela(r); const wa=waLink(r);
+    const usados=new Set(); const grupos=[]; for (const et of lista){ const ids=[...(et.obrig||[]),...(et.obrigEntrar||[]),...(et.opc||[])].filter(i=>!usados.has(i)&&C.campo(i)); ids.forEach(i=>usados.add(i)); if (ids.length) grupos.push([et.nome, ids.map(C.campo), et.id===r.e]); }
     const resto=C.campos().filter(c=>!usados.has(c.id) && !C.vazio(C.valorCampo(r,c))); if (resto.length) grupos.push(['Outros dados', resto, false]);
     const abertas=neg?(neg.tarefas||[]).filter(t=>t.status==='aberta').sort((a,b)=>a.v-b.v):[]; if (r.tk && !abertas.find(t=>t.id===r.tk.id)) abertas.unshift({id:r.tk.id,t:r.tk.t,tp:r.tk.tp,d:r.tk.d,v:r.tk.v});
-    const feitas=neg?(neg.tarefas||[]).filter(t=>t.status==='feita').sort((a,b)=>b.f-a.f).slice(0,8):[]; const passos=(neg&&neg.passos&&neg.passos[r.e])||[];
-    const movE=f.mov?C.etapa(f.mov):null; const chk=f.mov?C.podeMover(r,f.mov):null; const wa=waLink(r);
-    el.hidden=false; el.className='drawer';
-    el.innerHTML=`<div role="dialog" aria-label="Ficha do negócio"><div class="row" style="justify-content:space-between"><div class="eyebrow">${esc(pip?.nome||'')} · ${esc(e?.nome||'')} · ${esc(e?.balde||'')}</div><button class="btn sm" data-act="fechaFicha">Fechar</button></div>
-      <div><h1>${nomeDe(r)}</h1><div class="row" style="margin-top:6px">${tempDot(r)}<span class="small muted">${C.temp(r)}${r.u?' · cliente falou em '+C.fmtDH(r.u):''}</span>${chipTag(r)}${r.f?'<span class="chip good">formulário</span>':''}${C.janela(r)?'<span class="chip bad">janela de 24 h aberta</span>':''}${r.mp?`<span class="chip">perda: ${esc(r.mp)}</span>`:''}</div></div>
-      <div class="panel"><div class="fields">
+    const feitas=neg?(neg.tarefas||[]).filter(t=>t.status==='feita').sort((a,b)=>b.f-a.f).slice(0,12):[]; const passos=(neg&&neg.passos&&neg.passos[r.e])||[];
+    const movE=f.mov?C.etapa(f.mov):null; const chk=f.mov?C.podeMover(r,f.mov):null;
+    const alertas=[ag?`Cliente aguardando resposta há ${C.ha(ag)}`:'', !r.r&&C.aberto(r)?'Sem responsável':'', C.semTarefa(r)?'Sem próxima ação':'', r.tk&&r.tk.v<C.now()?'Tarefa atrasada':'', pr?`Parado há ${C.diasEtapa(r)} dias nesta etapa`:''].filter(Boolean);
+    const fatos=[['Responsável',r.r||'—'],['Origem',r.o||'—'],['Entrou em',C.fmtD(r.cr||r.d)],['Nesta etapa há',C.diasEtapa(r)+' d'],['Cliente falou',r.u?'há '+C.ha(r.u):'—'],['Respondemos',r.uf?'há '+C.ha(r.uf):'—'],['Valor',r.v?C.fmtR(r.v):'—'],
+      ...FATOS.map(C.campo).filter(c=>c && !C.vazio(C.valorCampo(r,c))).map(c=>{ const v=C.valorCampo(r,c); return [c.nome, Array.isArray(v)?v.join(', '):c.tipo==='date'?String(v).split('-').reverse().join('/'):/valor/i.test(c.id)?C.fmtR(v):v]; })];
+    const TABS=[['resumo','Resumo'],['dados','Dados do cliente'],['conversa','Conversa'],['historico','Histórico']];
+    const pResumo=()=>`
+      <div class="panel"><div class="row" style="justify-content:space-between"><h3>Próxima ação</h3><button class="btn sm" data-act="fichaNova">${f.nova?'Cancelar':'Outra tarefa'}</button></div>
+        ${f.nova?`<form data-form="novaTarefa" class="fields" style="margin-top:8px"><label class="f">O que fazer<input name="t" required maxlength="140"></label><label class="f">Tipo<select name="tp">${['WhatsApp','Ligação','E-mail','Follow-up','Interno'].map(x=>opt(x,'WhatsApp')).join('')}</select></label><label class="f">Quem<select name="d">${selPessoas(S.eu||r.r||'')}</select></label><label class="f">Quando<input type="date" name="v" required value="${new Date(Date.now()+864e5).toISOString().slice(0,10)}"></label><div style="align-self:end"><button class="btn pri">Criar</button></div></form>`:''}
+        ${abertas.map(t=>`<div class="item"><div style="min-width:0"><b>${esc(t.t)}</b><div class="small muted">${esc(t.tp||'')} · ${esc(t.d||'')} · ${due(t)}</div>${f.conc===t.id?`<div style="margin-top:8px">${formConcluir(r.id,t.id)}</div>`:''}</div><div><button class="btn sm ${f.conc===t.id?'':'pri'}" data-act="fichaConc" data-id="${esc(t.id)}">${f.conc===t.id?'Cancelar':'Concluir'}</button></div></div>`).join('')||(C.semTarefa(r)?`<p class="late small" style="margin:8px 0">Negócio aberto sem próxima ação. Marque quando falar de novo:</p>${proxAcao(r.id)}`:'<p class="muted small" style="margin:8px 0 0">Nenhuma tarefa aberta.</p>')}</div>
+      ${ck.falta.length?`<div class="panel guia"><div class="row" style="justify-content:space-between"><h3>Para avançar desta etapa</h3><span class="chip warn">faltam ${ck.falta.length} de ${ck.total}</span></div>${e?.saida?`<p class="small muted" style="margin:4px 0 0">Avança quando: ${esc(e.saida)}</p>`:''}<div class="fields" style="margin-top:10px">${ck.falta.map(c=>campoHtml(r,c,true)).join('')}</div></div>`
+        :(prox&&C.aberto(r)?`<div class="panel guia ok"><div class="row" style="justify-content:space-between"><div><h3>Etapa completa</h3><p class="small muted" style="margin:2px 0 0">${ck.total?'Todos os dados desta etapa estão preenchidos.':'Esta etapa não exige dados.'}</p></div><button class="btn pri" data-act="fichaAvancar" data-id="${esc(prox.id)}">Avançar para ${esc(prox.nome)}</button></div></div>`:'')}
+      ${(e?.atividades||[]).length?`<div class="panel steps"><h3>Atividades desta etapa</h3>${e.atividades.map((a,i)=>`<label><input type="checkbox" data-passo="${i}" ${passos.includes(i)?'checked':''} ${neg?'':'disabled'}><span>${esc(a)}</span></label>`).join('')}</div>`:''}
+      <div class="panel"><h3>Em resumo</h3><div class="fatos">${fatos.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>
+      ${det&&det.at?`<div class="panel"><h3>Leitura do atendimento</h3><p style="margin:6px 0">${esc(det.at.resumo||'')}</p>${det.at.acao?`<p class="small"><b>Próxima ação sugerida:</b> ${esc(det.at.acao)}</p>`:''}${det.at.trava?`<p class="small"><b>Trava:</b> ${esc(det.at.trava)}</p>`:''}${(det.at.sab||[]).length?`<p class="small muted">Sabemos: ${det.at.sab.map(esc).join(' · ')}</p>`:''}${(det.at.ele||[]).length?`<p class="small muted">Ele já viu: ${det.at.ele.map(esc).join(' · ')}</p>`:''}</div>`:''}
+      <div class="panel"><h3>Notas</h3><p class="small muted" style="margin:2px 0 6px">Só o que ajuda a vender. Nada de saúde, luto, vida pessoal ou finanças pessoais do cliente.</p><textarea id="notas" ${neg?'':'disabled'}>${esc(neg?neg.notas||'':'')}</textarea></div>`;
+    const pDados=()=>`
+      <div class="panel"><h3>Contato</h3><div class="fields" style="margin-top:8px">
         <label class="f">Nome<input type="text" data-core="n" value="${esc(r.n||'')}"></label>
         <label class="f">WhatsApp<input type="text" data-core="w" value="${esc(r.w||'')}" inputmode="numeric"></label>
         <label class="f">E-mail<input type="text" data-core="ml" value="${esc(r.ml||'')}"></label>
-        <label class="f">Responsável<select data-core="r">${opt('',r.r||'','—')}${C.pessoas().map(p=>opt(p,r.r)).join('')}${r.r&&!C.pessoas().includes(r.r)?opt(r.r,r.r):''}</select></label></div>
-        <div class="row" style="margin-top:10px">${wa?`<a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:''}${(r.k||[]).map((k,i)=>`<a class="btn sm" href="https://${esc((S.cfg.kommo&&S.cfg.kommo.subdominio)||'thomer')}.kommo.com/leads/detail/${esc(k)}" target="_blank" rel="noopener">Kommo ${i?('#'+(i+1)):''}</a>`).join('')}${r.ko?`<span class="small muted">no Kommo: ${esc(r.ko)}</span>`:''}</div></div>
-      <div class="panel"><div class="row" style="justify-content:space-between"><h3>Mover de etapa</h3>${ck.total?`<span class="chip ${ck.falta.length?'warn':'good'}">checklist ${ck.total-ck.falta.length}/${ck.total}</span>`:''}</div>
-        ${e?.objetivo?`<p class="small muted" style="margin:4px 0">Objetivo desta etapa: ${esc(e.objetivo)}${e.saida?' · Avança quando: '+esc(e.saida):''}</p>`:''}
-        <div class="row" style="margin-top:6px"><select data-ch="fichaMov" aria-label="Mover para">${opt('',f.mov,'Mover para…')}${C.pipelines().map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).filter(x=>x.id!==r.e).map(x=>opt(x.id,f.mov,x.nome)).join('')}</optgroup>`).join('')}</select>
-          ${movE&&movE.tipo==='perdido'?`<select id="motivo" aria-label="Motivo da perda">${opt('','','Motivo da perda…')}${(C.geral().motivos||[]).map(m=>opt(m,r.mp)).join('')}</select>`:''}
-          <button class="btn pri" data-act="fichaMover" ${!f.mov||(chk&&!chk.ok)?'disabled':''}>Mover</button></div>
-        ${chk&&!chk.ok?`<p class="small late" style="margin:6px 0 0">${esc(chk.msg)}</p>`:''}</div>
-      ${(e?.atividades||[]).length?`<div class="panel steps"><h3>Atividades desta etapa</h3>${e.atividades.map((a,i)=>`<label><input type="checkbox" data-passo="${i}" ${passos.includes(i)?'checked':''} ${neg?'':'disabled'}><span>${esc(a)}</span></label>`).join('')}</div>`:''}
-      <div class="panel"><h3>Ficha</h3>${grupos.map(([nome,cs,atual])=>`<div style="margin-top:10px"><div class="eyebrow">${esc(nome)}${atual?' · etapa atual':''}</div><div class="fields" style="margin-top:6px">${cs.map(c=>`<label class="f">${esc(c.nome)}${inputCampo(r,c,atual&&missIds.has(c.id))}</label>`).join('')}</div></div>`).join('')||'<p class="muted">Sem campos configurados para este pipeline.</p>'}</div>
-      <div class="panel"><div class="row" style="justify-content:space-between"><h3>Tarefas</h3><button class="btn sm" data-act="fichaNova">${f.nova?'Cancelar':'Nova tarefa'}</button></div>
-        ${f.nova?`<form data-form="novaTarefa" class="fields" style="margin-top:8px"><label class="f">O que fazer<input name="t" required maxlength="140"></label><label class="f">Tipo<select name="tp">${['WhatsApp','Ligação','E-mail','Follow-up','Interno'].map(x=>opt(x,'WhatsApp')).join('')}</select></label><label class="f">Quem<select name="d">${selPessoas(S.eu||r.r||'')}</select></label><label class="f">Quando<input type="date" name="v" required value="${new Date(Date.now()+864e5).toISOString().slice(0,10)}"></label><div style="align-self:end"><button class="btn pri">Criar</button></div></form>`:''}
-        ${abertas.map(t=>`<div class="item"><div><b>${esc(t.t)}</b><div class="small muted">${esc(t.tp||'')} · ${esc(t.d||'')} · ${due(t)}</div>${f.conc===t.id?formConcluir(r.id,t.id):''}</div><div><button class="btn sm" data-act="fichaConc" data-id="${esc(t.id)}">${f.conc===t.id?'Cancelar':'Concluir'}</button></div></div>`).join('')||(C.semTarefa(r)?'<p class="late small">Negócio aberto sem tarefa: crie a próxima.</p>':'<p class="muted small">Nenhuma tarefa aberta.</p>')}
-        ${feitas.length?`<details style="margin-top:8px"><summary class="small muted">Concluídas (${feitas.length})</summary>${feitas.map(t=>`<div class="small" style="padding:4px 0"><b>${esc(t.t)}</b> — ${esc(t.res||'')} <span class="muted">· ${esc(t.por||'')} · ${C.fmtDH(t.f)}</span></div>`).join('')}</details>`:''}</div>
-      ${det&&det.at?`<div class="panel"><h3>Leitura do atendimento</h3><p style="margin:6px 0">${esc(det.at.resumo||'')}</p>${det.at.acao?`<p class="small"><b>Próxima ação sugerida:</b> ${esc(det.at.acao)}</p>`:''}${det.at.trava?`<p class="small"><b>Trava:</b> ${esc(det.at.trava)}</p>`:''}${(det.at.sab||[]).length?`<p class="small muted">Sabemos: ${det.at.sab.map(esc).join(' · ')}</p>`:''}${(det.at.ele||[]).length?`<p class="small muted">Ele já viu: ${det.at.ele.map(esc).join(' · ')}</p>`:''}</div>`:''}
-      ${det&&det.form?`<div class="panel"><h3>Formulário</h3><div class="fields small" style="margin-top:6px">${Object.entries(det.form).filter(([k,v])=>v).map(([k,v])=>`<div><span class="muted">${esc(k)}</span><br>${esc(v)}</div>`).join('')}</div></div>`:''}
-      <div class="panel"><h3>Notas</h3><p class="small muted" style="margin:2px 0 6px">Só o que ajuda a vender. Nada de saúde, luto, vida pessoal ou finanças pessoais do cliente.</p><textarea id="notas" ${neg?'':'disabled'}>${esc(neg?neg.notas||'':'')}</textarea></div>
-      <div class="panel"><h3>Histórico</h3>${neg?((neg.hist||[]).slice().reverse().slice(0,30).map(h=>`<div class="small" style="padding:4px 0;border-top:1px solid var(--line)"><span class="muted">${C.fmtDH(h.em)} · ${esc(h.por||'')}</span><br>${esc(h.txt)}</div>`).join('')||'<p class="muted small">Sem movimentações no CRM ainda.</p>'):'<p class="muted small">Carregando…</p>'}
-        <p class="small muted" style="margin:8px 0 0">Na etapa desde ${C.fmtD(r.d)} · origem: ${esc(r.o||'—')}</p></div></div>`; }
+        <label class="f">Responsável<select data-core="r">${opt('',r.r||'','—')}${C.pessoas().map(p=>opt(p,r.r)).join('')}${r.r&&!C.pessoas().includes(r.r)?opt(r.r,r.r):''}</select></label></div></div>
+      <div class="panel"><div class="row" style="justify-content:space-between"><h3>Ficha</h3>${ck.total?`<span class="chip ${ck.falta.length?'warn':'good'}">etapa atual ${ck.total-ck.falta.length}/${ck.total}</span>`:''}</div>
+        ${grupos.map(([nome,cs,atual])=>`<div style="margin-top:12px"><div class="eyebrow">${esc(nome)}${atual?' · etapa atual':''}</div><div class="fields" style="margin-top:6px">${cs.map(c=>campoHtml(r,c,atual&&missIds.has(c.id))).join('')}</div></div>`).join('')||'<p class="muted">Sem campos configurados para este pipeline.</p>'}</div>
+      ${det&&det.form?`<div class="panel"><h3>Formulário respondido</h3><div class="fatos" style="margin-top:6px">${Object.entries(det.form).filter(([k,v])=>v).map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`:''}`;
+    const pConversa=()=>{ let ult=''; return `<div class="panel" style="padding:0;overflow:hidden"><div class="cv-msgs" style="max-height:60vh;min-height:200px">${f.msgs===null?'<p class="muted small">Carregando a conversa…</p>':(f.msgs.map(m=>{ const t=new Date(m.ts); const dia=t.toLocaleDateString('pt-BR',{day:'2-digit',month:'long'}); const sep=dia!==ult?`<div class="cv-dia"><span>${dia}</span></div>`:''; ult=dia;
+        return `${sep}<div class="cv-b ${m.dir}"><div class="cv-txt">${m.texto?esc(m.texto):`<i class="muted">[${esc(m.tipo||'arquivo')}]</i>`}</div><div class="cv-meta">${m.dir==='out'&&m.autor?esc(m.autor)+' · ':''}${t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div></div>`; }).join('')||'<p class="muted small">Ainda não há mensagens guardadas deste cliente. As conversas entram no CRM a partir de 17/12/2026; o que veio antes continua no Kommo.</p>')}</div></div>
+      <div class="row">${wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Responder no WhatsApp</a>`:''}${kommoLink(r)?`<a class="btn" href="${esc(kommoLink(r))}" target="_blank" rel="noopener">Abrir conversa no Kommo</a>`:''}</div>`; };
+    const pHist=()=>`
+      ${feitas.length?`<div class="panel"><h3>Tarefas concluídas</h3>${feitas.map(t=>`<div class="small" style="padding:5px 0;border-top:1px solid var(--line)"><b>${esc(t.t)}</b> — ${esc(t.res||'')} <span class="muted">· ${esc(t.por||'')} · ${C.fmtDH(t.f)}</span></div>`).join('')}</div>`:''}
+      <div class="panel"><h3>Movimentações</h3>${neg?((neg.hist||[]).slice().reverse().slice(0,40).map(h=>`<div class="small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="muted">${C.fmtDH(h.em)} · ${esc(h.por||'')}</span><br>${esc(h.txt)}</div>`).join('')||'<p class="muted small">Sem movimentações no CRM ainda.</p>'):'<p class="muted small">Carregando…</p>'}
+        <p class="small muted" style="margin:8px 0 0">Na etapa desde ${C.fmtD(r.d)} · origem: ${esc(r.o||'—')}${r.ko?' · no Kommo: '+esc(r.ko):''}</p></div>`;
+    el.hidden=false; el.className='drawer';
+    el.innerHTML=`<div role="dialog" aria-label="Ficha do cliente"><div class="row" style="justify-content:space-between"><div class="eyebrow">${esc(pip?.nome||'')}</div><div class="row">${wa?`<a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${(r.k||[]).slice(0,2).map((k,i)=>`<a class="btn sm" href="https://${esc((S.cfg.kommo&&S.cfg.kommo.subdominio)||'thomer')}.kommo.com/leads/detail/${esc(k)}" target="_blank" rel="noopener">Kommo${i?' #'+(i+1):''}</a>`).join('')}<button class="btn sm" data-act="fechaFicha">Fechar</button></div></div>
+      <div><h1>${nomeDe(r)}</h1>${(r.em&&r.em!==r.n)||r.c?`<div class="muted" style="margin-top:2px">${[r.em&&r.em!==r.n?r.em:'',r.c].filter(Boolean).map(esc).join(' · ')}</div>`:''}
+        <div class="row" style="margin-top:8px"><span class="chip st ${st.cls}">${st.nome}</span>${chipSeg(r)}<span class="chip">${tempDot(r)} ${C.temp(r)}</span>${r.f?'<span class="chip good">preencheu o formulário</span>':''}${j?'<span class="chip bad">janela de 24 h aberta</span>':''}${(r.tq||0)?`<span class="chip warn">toque ${r.tq}</span>`:''}${r.mp?`<span class="chip">perda: ${esc(r.mp)}</span>`:''}</div></div>
+      ${alertas.length?`<div class="alerta">${alertas.map(esc).join(' · ')}</div>`:''}
+      <div><div class="path">${lista.map((x,i)=>`<button class="${x.id===r.e?'on':(i<iAt&&x.tipo==='aberta'?'done':'')} k-${esc(x.tipo)} ${f.mov===x.id?'sel':''}" data-act="fichaPara" data-id="${esc(x.id)}" ${x.id===r.e?'disabled':''} title="${esc(x.objetivo||x.nome)}">${esc(x.nome)}</button>`).join('')}</div>
+        ${e?.objetivo&&!f.mov?`<p class="small muted" style="margin:6px 0 0">Objetivo desta etapa: ${esc(e.objetivo)}</p>`:''}
+        ${f.mov?`<div class="panel" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Mover para ${esc(C.pipelines().find(p=>p.id===movE.p)?.nome.split(' · ')[0]||'')} · ${esc(movE.nome)}</b><button class="btn sm ghost" data-act="fichaCancelaMov">Cancelar</button></div>
+            ${chk&&!chk.ok&&chk.falta?`<p class="small late" style="margin:6px 0">Preencha antes de mover:</p><div class="fields">${chk.falta.map(c=>campoHtml(r,c,true)).join('')}</div>`:''}
+            <div class="row" style="margin-top:8px">${movE.tipo==='perdido'?`<select id="motivo" aria-label="Motivo da perda">${opt('','','Motivo da perda…')}${(C.geral().motivos||[]).map(m=>opt(m,r.mp)).join('')}</select>`:''}<button class="btn pri" data-act="fichaMover" ${chk&&!chk.ok?'disabled':''}>Confirmar</button></div></div>`
+          :`<div class="row" style="margin-top:8px"><select data-ch="fichaMov" aria-label="Mover para outro pipeline" class="sm">${opt('','','Mover para outro pipeline…')}${C.pipelines().filter(p=>p.id!==r.p).map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).map(x=>opt(x.id,'',x.nome)).join('')}</optgroup>`).join('')}</select></div>`}</div>
+      <div class="tabs">${TABS.map(([id,nome])=>`<button class="${f.tab===id?'on':''}" data-act="fichaTab" data-id="${id}">${nome}</button>`).join('')}</div>
+      ${f.tab==='dados'?pDados():f.tab==='conversa'?pConversa():f.tab==='historico'?pHist():pResumo()}</div>`;
+    if (keepScroll) el.firstElementChild.scrollTop=keepScroll; }
 
   /* ---------------- Tarefas ---------------- */
   const concl={}; async function carregaConcl(){ const ids=[C.semanaId(C.now()), C.semanaId(C.now()-7*C.DAY)]; const out=[]; for (const id of ids){ try { const s=await S.db.doc('log/tarefas-'+id).get(); if (s.exists) out.push(...Object.values(s.data())); } catch(e){} }
@@ -204,13 +280,16 @@
     <div class="panel scroll"><h2>Fila de atualizações para o Kommo</h2><table style="margin-top:6px"><thead><tr><th>Quando</th><th>Quem</th><th>Lead</th><th>O que mudou</th><th>Status</th><th>Resposta</th></tr></thead><tbody>${S.out.map(o=>`<tr><td class="nowrap">${C.fmtDH(o.em)}</td><td>${esc(o.por||'')}</td><td>${esc(o.lead||'')}</td><td>${esc(o.tipo)} <span class="small muted">${esc(JSON.stringify(o.dados||{}).slice(0,120))}</span></td><td><span class="chip ${o.status==='feito'?'good':o.status==='erro'?'bad':'warn'}">${esc(o.status)}</span></td><td class="small">${esc(o.resp||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Fila vazia. Com a escrita desligada, nada é enviado ao Kommo.</td></tr>'}</tbody></table></div>`; }
 
   /* ---------------- Novo negócio ---------------- */
-  function novoForm(){ const el=$('#drawer'); el.hidden=false; el.className='drawer'; ui.ficha=null;
+  function novoForm(){ const el=$('#drawer'); el.hidden=false; el.className='drawer'; ui.ficha=null; const tags=(C.geral().tags||[]).filter(t=>t!=='A definir'); const origens=(C.campo('origem')?.opcoes)||['Instagram','Indicação','WhatsApp','Site'];
     el.innerHTML=`<div role="dialog" aria-label="Novo negócio"><div class="row" style="justify-content:space-between"><h1>Novo negócio</h1><button class="btn sm" data-act="fechaFicha">Fechar</button></div>
-      <form class="panel fields" data-form="novo"><label class="f">Nome<input name="n" required maxlength="120"></label><label class="f">WhatsApp (com DDD)<input name="w" inputmode="numeric"></label><label class="f">Tag<select name="g">${(C.geral().tags||[]).map(t=>opt(t,'A definir')).join('')}</select></label>
-      <label class="f">Etapa<select name="e">${C.pipelines().map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).filter(x=>x.tipo==='aberta').map(x=>opt(x.id,'entrada',x.nome)).join('')}</optgroup>`).join('')}</select></label><label class="f">Responsável<select name="r">${selPessoas(S.eu, opt('','', '—'))}</select></label><label class="f">Origem<input name="o" value="Manual"></label><div style="align-self:end"><button class="btn pri">Criar negócio</button></div></form></div>`; }
+      <form class="panel" data-form="novo" style="display:grid;gap:14px"><div class="fields"><label class="f">Nome do contato<input name="n" required maxlength="120" autofocus></label><label class="f">WhatsApp (com DDD)<input name="w" inputmode="numeric" placeholder="11999990000"></label><label class="f">Loja ou empresa<input name="em" maxlength="120"></label><label class="f">Cidade / UF<input name="c" maxlength="80"></label></div>
+      <div class="f"><span>Segmento</span><div class="multi">${tags.map(t=>`<label><input type="radio" name="g" value="${esc(t)}">${esc(t)}</label>`).join('')}<label><input type="radio" name="g" value="A definir" checked>Ainda não sei</label></div></div>
+      <div class="f"><span>Origem</span><div class="multi">${origens.map((t,i)=>`<label><input type="radio" name="o" value="${esc(t)}" ${i?'':'checked'}>${esc(t)}</label>`).join('')}</div></div>
+      <div class="fields"><label class="f">Pipeline e etapa<select name="e">${C.pipelines().map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).filter(x=>x.tipo==='aberta').map(x=>opt(x.id,'entrada',x.nome)).join('')}</optgroup>`).join('')}</select></label><label class="f">Responsável<select name="r">${selPessoas(S.eu, opt('','', '—'))}</select></label></div>
+      <div><button class="btn pri">Criar negócio</button></div></form></div>`; }
 
   /* ---------------- render ---------------- */
-  const VIEWS={inicio:vInicio, fila:vFila, pipelines:vPipelines, tarefas:vTarefas, cadencias:vCadencias, marketing:vMarketing, kommo:vKommo, config:()=>CRM.vConfig()};
+  const VIEWS={inicio:vInicio, fila:vFila, clientes:vClientes, pipelines:vPipelines, tarefas:vTarefas, cadencias:vCadencias, marketing:vMarketing, kommo:vKommo, config:()=>CRM.vConfig()};
   CRM.render = (force) => { if (!S.ready) return; nav(); const v=$('#view'); const ae=document.activeElement;
     if (!force && ae && v.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type!=='checkbox' && ae.type!=='search'){ clearTimeout(CRM.render.t); CRM.render.t=setTimeout(()=>CRM.render(), 1500); return; }
     const vz=estadoVazio(); const fn=VIEWS[S.route]||vInicio; const sc=$('.kan')?.scrollLeft; const keep = ae && ae.id && v.contains(ae) ? [ae.id, ae.selectionStart] : null;
@@ -219,7 +298,9 @@
   CRM.abrirFicha = abrirFicha; CRM.desenhaFicha = desenhaFicha; CRM.VIEWS = VIEWS;
 
   /* ---------------- eventos ---------------- */
-  document.addEventListener('click', async ev => { const a=ev.target.closest('[data-act]'); if (!a){ if (ev.target.classList.contains('drawer')){ ui.ficha=null; $('#drawer').hidden=true; } return; }
+  document.addEventListener('click', async ev => { const pv=ev.target.closest('[data-pv]');
+    if (pv && ui.ficha){ const box=pv.closest('[data-pill]'); const c=C.campo(box.dataset.pill); if (!c) return; const cur=C.valorCampo(S.rows.get(ui.ficha.id),c); const v=String(cur??'')===pv.dataset.pv?'':pv.dataset.pv; await C.salvarCampo(ui.ficha.id,c,v); if (ui.ficha) desenhaFicha(); return; }
+    const a=ev.target.closest('[data-act]'); if (!a){ if (ev.target.classList.contains('drawer')){ ui.ficha=null; $('#drawer').hidden=true; } return; }
     const act=a.dataset.act, id=a.dataset.id; if (a.tagName==='A' && a.getAttribute('href')==='#') ev.preventDefault();
     if (act==='ficha'){ ev.preventDefault(); abrirFicha(id); }
     else if (act==='fechaFicha'){ ui.ficha=null; $('#drawer').hidden=true; CRM.render(true); }
@@ -230,18 +311,27 @@
     else if (act==='filaAbrir'){ ui.fila.open = ui.fila.open===id ? null : id; CRM.render(true); if (ui.fila.open && ui.fila.msg[id]===undefined){ const t=await sugestao(S.rows.get(id)); ui.fila.msg[id]=t; const ta=document.getElementById('msg-'+id); if (ta){ ta.value=t; ta.placeholder='Sem sugestão para esta etapa. Escreva a mensagem.'; } } }
     else if (act==='copiar'){ const ta=document.getElementById('msg-'+id); try { await navigator.clipboard.writeText(ta.value); C.toast('Mensagem copiada'); } catch(e){ ta.focus(); ta.select(); C.toast('Selecionei o texto: copie com Ctrl+C'); } }
     else if (act==='tarTab'){ ui.tar.tab=id; CRM.render(true); }
+    else if (act==='filaTab'){ ui.fila.tab=id; ui.fila.open=null; ui.fila.lim=40; CRM.render(true); }
+    else if (act==='cliSt'){ ui.cli.st=id||''; ui.cli.lim=100; CRM.render(true); }
+    else if (act==='cliMais'){ ui.cli.lim+=200; CRM.render(true); }
+    else if (act==='resRapida'){ const i=a.closest('form')?.querySelector('input[name=res]'); if (i){ i.value=a.dataset.v; i.focus(); } }
+    else if (act==='tkRapida'){ const h=Number(a.dataset.h)||24; await C.criarTarefa(id,{t:'Falar com o cliente', tp:'WhatsApp', v:C.now()+h*3600}); C.toast('Próxima ação marcada'); if (ui.ficha && ui.ficha.id===id){ ui.ficha.neg=await C.getNeg(id); desenhaFicha(); } CRM.render(true); }
+    else if (act==='fichaTab'){ const f=ui.ficha; f.tab=id; desenhaFicha(); if (id==='conversa' && f.msgs===null) carregaMsgs(f); }
+    else if (act==='fichaPara'){ const f=ui.ficha; f.mov = f.mov===id ? '' : id; desenhaFicha(); }
+    else if (act==='fichaCancelaMov'){ ui.ficha.mov=''; desenhaFicha(); }
+    else if (act==='fichaAvancar'){ const f=ui.ficha; const ok=await C.mover(f.id, id, {}); if (ok){ f.mov=''; f.neg=await C.getNeg(f.id); desenhaFicha(); C.toast('Avançou para '+(C.etapa(id)?.nome||'')); CRM.render(true); } }
     else if (act==='verSem'){ ui.kan.p=id; ui.kan.sem=true; location.hash='pipelines'; }
     else if (act==='cfgTab'){ ui.cfg.tab=id; if (S.route==='config') CRM.render(true); }
     else if (act==='mkNovo'){ ui.mk.novo=!ui.mk.novo; CRM.render(true); }
     else if (act==='fichaNova'){ ui.ficha.nova=!ui.ficha.nova; desenhaFicha(); }
     else if (act==='fichaConc'){ ui.ficha.conc = ui.ficha.conc===id ? null : id; desenhaFicha(); }
     else if (act==='fichaMover'){ const f=ui.ficha; const pa=C.etapa(f.mov); const motivo=$('#motivo')?.value||''; if (pa.tipo==='perdido' && !motivo){ C.toast('Escolha o motivo da perda.'); return; }
-      const ok=await C.mover(f.id, f.mov, {motivo:motivo||undefined}); if (ok){ f.mov=''; f.neg=await C.getNeg(f.id); desenhaFicha(); C.toast('Etapa atualizada'); } }
+      const ok=await C.mover(f.id, f.mov, {motivo:motivo||undefined}); if (ok){ f.mov=''; f.neg=await C.getNeg(f.id); desenhaFicha(); C.toast('Etapa atualizada'); CRM.render(true); } }
     else if (CRM.cfgClick) CRM.cfgClick(act, a, ev);
   });
   document.addEventListener('change', async ev => { const t=ev.target; const ch=t.dataset.ch; const f=ui.ficha;
     if (t.id==='eu'){ S.eu=t.value; C.ls.set('fetely-eu', S.eu); ui.fila.quem=null; CRM.render(true); return; }
-    if (ch){ const v=t.type==='checkbox'?t.checked:t.value; const map={filaQuem:['fila','quem'],kanTag:['kan','tag'],kanResp:['kan','resp'],kanTemp:['kan','temp'],kanSem:['kan','sem'],tarDono:['tar','dono'],tarP:['tar','p'],tarTp:['tar','tp'],mkBalde:['mk','balde'],mkTag:['mk','tag']};
+    if (ch){ const v=t.type==='checkbox'?t.checked:t.value; const map={filaQuem:['fila','quem'],kanTag:['kan','tag'],kanResp:['kan','resp'],kanTemp:['kan','temp'],kanSem:['kan','sem'],tarDono:['tar','dono'],tarP:['tar','p'],tarTp:['tar','tp'],mkBalde:['mk','balde'],mkTag:['mk','tag'],cliSeg:['cli','seg'],cliP:['cli','p'],cliResp:['cli','resp'],cliOrd:['cli','ord']};
       if (ch==='fichaMov'){ f.mov=v; desenhaFicha(); return; } if (ch==='kanOrd'){ ui.kan.ord=v; C.ls.set('fetely-kan-ord', v); CRM.render(true); return; } if (map[ch]){ ui[map[ch][0]][map[ch][1]]=v; CRM.render(true); return; } }
     if (f && t.dataset.core){ let v=t.value.trim(); if (t.dataset.core==='w') v=v.replace(/\D/g,''); await C.saveRow(f.id,{[t.dataset.core]:v}); return; }
     if (f && t.dataset.campo){ const c=C.campo(t.dataset.campo); let v=t.value; if (c.tipo==='number') v=v===''?'':Number(v); await C.salvarCampo(f.id,c,v); desenhaFicha(); return; }
@@ -254,10 +344,11 @@
   });
   document.addEventListener('input', ev => { const t=ev.target; const k=t.dataset.in; if (!k) return;
     if (k==='busca'){ ui.busca=t.value; clearTimeout(ui.bt); ui.bt=setTimeout(()=>CRM.render(true),250); }
+    else if (k==='cliQ'){ ui.cli.q=t.value; ui.cli.lim=100; clearTimeout(ui.bt); ui.bt=setTimeout(()=>CRM.render(true),250); }
     else if (k==='kanQ'){ ui.kan.q=t.value; clearTimeout(ui.bt); ui.bt=setTimeout(()=>CRM.render(true),250); }
     else if (k==='filaMsg'){ ui.fila.msg[t.dataset.id]=t.value; } });
-  document.addEventListener('submit', async ev => { const fm=ev.target; const k=fm.dataset.form; if (!k) return; ev.preventDefault(); const d=Object.fromEntries(new FormData(fm).entries());
-    if (k==='concluir'){ const res=(d.res||'').trim(); if (!res){ C.toast('Escreva o que aconteceu.'); return; } await C.concluirTarefa(fm.dataset.id, fm.dataset.tid, res, d.desf); C.toast('Tarefa concluída');
+  document.addEventListener('submit', async ev => { const fm=ev.target; const k=fm.dataset.form; if (!k) return; ev.preventDefault(); const d=Object.fromEntries(new FormData(fm).entries()); if (ev.submitter && ev.submitter.name) d[ev.submitter.name]=ev.submitter.value;
+    if (k==='concluir'){ const res=(d.res||'').trim(); if (!res){ C.toast('Escreva o que aconteceu.'); return; } await C.concluirTarefa(fm.dataset.id, fm.dataset.tid, res, d.desf||'feito'); C.toast('Tarefa concluída');
       if (ui.ficha && ui.ficha.id===fm.dataset.id){ ui.ficha.conc=null; ui.ficha.neg=await C.getNeg(fm.dataset.id); desenhaFicha(); } ui.fila.open=null; CRM.render(true);
       const r=S.rows.get(fm.dataset.id); if (r && C.semTarefa(r)){ C.toast('Este negócio ficou sem tarefa: crie a próxima.'); if (!ui.ficha){ await abrirFicha(r.id); ui.ficha.nova=true; desenhaFicha(); } } }
     else if (k==='novaTarefa'){ const v=Math.floor(new Date(d.v+'T10:00:00').getTime()/1000); await C.criarTarefa(ui.ficha.id,{t:d.t.trim(),tp:d.tp,d:d.d,v}); ui.ficha.nova=false; ui.ficha.neg=await C.getNeg(ui.ficha.id); desenhaFicha(); }
