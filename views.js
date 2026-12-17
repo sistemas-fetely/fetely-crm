@@ -287,9 +287,9 @@
     <div class="panel scroll"><h2>Fila de atualizações para o Kommo</h2><table style="margin-top:6px"><thead><tr><th>Quando</th><th>Quem</th><th>Lead</th><th>O que mudou</th><th>Status</th><th>Resposta</th></tr></thead><tbody>${S.out.map(o=>`<tr><td class="nowrap">${C.fmtDH(o.em)}</td><td>${esc(o.por||'')}</td><td>${esc(o.lead||'')}</td><td>${esc(o.tipo)} <span class="small muted">${esc(JSON.stringify(o.dados||{}).slice(0,120))}</span></td><td><span class="chip ${o.status==='feito'?'good':o.status==='erro'?'bad':'warn'}">${esc(o.status)}</span></td><td class="small">${esc(o.resp||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Fila vazia. Com a escrita desligada, nada é enviado ao Kommo.</td></tr>'}</tbody></table></div>`; }
 
   /* ---------------- Novo negócio ---------------- */
-  function novoForm(){ const el=$('#drawer'); el.hidden=false; el.className='drawer'; ui.ficha=null; const tags=(C.geral().tags||[]).filter(t=>t!=='A definir'); const origens=(C.campo('origem')?.opcoes)||['Instagram','Indicação','WhatsApp','Site'];
+  function novoForm(pre={}){ const el=$('#drawer'); el.hidden=false; el.className='drawer'; ui.ficha=null; const tags=(C.geral().tags||[]).filter(t=>t!=='A definir'); const origens=(C.campo('origem')?.opcoes)||['Instagram','Indicação','WhatsApp','Site'];
     el.innerHTML=`<div role="dialog" aria-label="Novo negócio"><div class="row" style="justify-content:space-between"><h1>Novo negócio</h1><button class="btn sm" data-act="fechaFicha">Fechar</button></div>
-      <form class="panel" data-form="novo" style="display:grid;gap:14px"><div class="fields"><label class="f">Nome do contato<input name="n" required maxlength="120" autofocus></label><label class="f">WhatsApp (com DDD)<input name="w" inputmode="numeric" placeholder="11999990000"></label><label class="f">Loja ou empresa<input name="em" maxlength="120"></label><label class="f">Cidade / UF<input name="c" maxlength="80"></label></div>
+      <form class="panel" data-form="novo" style="display:grid;gap:14px"><div class="fields"><label class="f">Nome do contato<input name="n" required maxlength="120" autofocus value="${esc(pre.n||'')}"></label><label class="f">WhatsApp (com DDD)<input name="w" inputmode="numeric" placeholder="11999990000" value="${esc(pre.w||'')}"></label><label class="f">Loja ou empresa<input name="em" maxlength="120"></label><label class="f">Cidade / UF<input name="c" maxlength="80"></label></div>
       <div class="f"><span>Segmento</span><div class="multi">${tags.map(t=>`<label><input type="radio" name="g" value="${esc(t)}">${esc(t)}</label>`).join('')}<label><input type="radio" name="g" value="A definir" checked>Ainda não sei</label></div></div>
       <div class="f"><span>Origem</span><div class="multi">${origens.map((t,i)=>`<label><input type="radio" name="o" value="${esc(t)}" ${i?'':'checked'}>${esc(t)}</label>`).join('')}</div></div>
       <div class="fields"><label class="f">Pipeline e etapa<select name="e">${C.pipelines().map(p=>`<optgroup label="${esc(p.nome)}">${C.etapasDe(p.id).filter(x=>x.tipo==='aberta').map(x=>opt(x.id,'entrada',x.nome)).join('')}</optgroup>`).join('')}</select></label><label class="f">Responsável<select name="r">${selPessoas(S.eu, opt('','', '—'))}</select></label></div>
@@ -311,7 +311,7 @@
     const act=a.dataset.act, id=a.dataset.id; if (a.tagName==='A' && a.getAttribute('href')==='#') ev.preventDefault();
     if (act==='ficha'){ ev.preventDefault(); abrirFicha(id); }
     else if (act==='fechaFicha'){ ui.ficha=null; $('#drawer').hidden=true; CRM.render(true); }
-    else if (act==='novo') novoForm();
+    else if (act==='novo') novoForm({n:a.dataset.n, w:a.dataset.w});
     else if (act==='kanP'){ ui.kan.p=id; CRM.render(true); }
     else if (act==='kanMais'){ ui.kan.lim[id]=(ui.kan.lim[id]||30)+60; CRM.render(true); }
     else if (act==='filaMais'){ ui.fila.lim+=60; CRM.render(true); }

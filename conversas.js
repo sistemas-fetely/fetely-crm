@@ -70,7 +70,7 @@
         <div class="tabs">${F.map(([k, l]) => `<button class="${st.filtro === k ? 'on' : ''}" data-cv="filtro" data-id="${k}">${l}</button>`).join('')}</div></div>
       <div class="cv-itens">${cs.slice(0, 200).map(({ c, r }) => { const j = r && C.janela(r); const e = r && C.etapa(r.e);
         return `<button class="cv-item ${st.sel === c.fone ? 'on' : ''}" data-cv="abrir" data-id="${esc(c.fone)}"><span class="cv-av">${esc((nomeConv(c, r) || '?').trim().charAt(0).toUpperCase())}</span>
-          <span class="cv-meio"><span class="cv-nome">${esc(nomeConv(c, r))}</span><span class="cv-prev">${c.ult.dir === 'out' ? '<span class="muted">Você: </span>' : ''}${esc(texto(c.ult)).slice(0, 80)}</span>
+          <span class="cv-meio"><span class="cv-nome">${r ? `<span class="cv-link" data-act="ficha" data-id="${esc(r.id)}" title="Abrir a ficha do cliente">${esc(nomeConv(c, r))}</span>` : esc(nomeConv(c, r))}</span><span class="cv-prev">${c.ult.dir === 'out' ? '<span class="muted">Você: </span>' : ''}${esc(texto(c.ult)).slice(0, 80)}</span>
             <span class="row" style="gap:4px">${e ? `<span class="chip">${esc(e.nome)}</span>` : '<span class="chip warn">sem negócio</span>'}${j ? '<span class="chip bad">janela 24 h</span>' : ''}</span></span>
           <span class="cv-dir"><span class="small muted">${quando(seg(c.ult))}</span>${c.naoResp ? '<span class="cv-ponto" title="Aguardando resposta"></span>' : ''}</span></button>`; }).join('') || '<p class="muted" style="padding:14px">Nenhuma conversa neste filtro.</p>'}
         ${cs.length > 200 ? `<p class="small muted" style="padding:10px 14px">Mostrando as 200 mais recentes de ${C.fmtN(cs.length)}. Use a busca.</p>` : ''}</div></aside>`;
@@ -82,18 +82,18 @@
       const tick = m.dir === 'out' ? `<span class="cv-tick ${m.status === 'read' ? 'lida' : ''}" title="${esc(m.status || 'enviada')}">${m.status === 'failed' ? '!' : m.status === 'delivered' || m.status === 'read' ? '✓✓' : '✓'}</span>` : '';
       return `${sep}<div class="cv-b ${m.dir}"><div class="cv-txt">${m.texto ? esc(m.texto) : `<i class="muted">${esc(texto(m))}</i>`}</div><div class="cv-meta">${m.dir === 'out' && m.origem === 'app' ? 'pelo celular · ' : m.dir === 'out' && m.origem === 'kommo' && m.autor ? esc(m.autor) + ' · ' : ''}${hora(t)} ${tick}</div></div>`; }).join('');
     return `<section class="cv-fio"><header class="cv-top"><button class="btn sm cv-volta" data-cv="voltar" aria-label="Voltar para a lista">←</button>
-        <div style="min-width:0"><b>${esc(nomeConv(c, r))}</b><div class="small muted">${esc(fmtFone(st.sel))}</div></div>
-        <span class="grow"></span><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(st.sel)}">Abrir no WhatsApp</a>${r ? `<button class="btn sm cv-ficha-btn" data-cv="painel">Negócio</button>` : ''}</header>
+        <div style="min-width:0">${r ? `<a href="#" class="cv-link" data-act="ficha" data-id="${esc(r.id)}" title="Abrir a ficha do cliente"><b>${esc(nomeConv(c, r))}</b></a>` : `<a href="#" class="cv-link" data-act="novo" data-n="${esc(c.nome || '')}" data-w="${esc(st.sel)}" title="Criar o negócio deste contato"><b>${esc(nomeConv(c, r))}</b></a>`}<div class="small muted">${esc(fmtFone(st.sel))}${r ? ` · ${esc(C.status(r).nome)}` : ' · sem negócio no CRM'}</div></div>
+        <span class="grow"></span>${r ? `<button class="btn sm pri" data-act="ficha" data-id="${esc(r.id)}">Ficha do cliente</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(st.sel)}">Abrir no WhatsApp</a>${r ? `<button class="btn sm cv-ficha-btn" data-cv="painel">Negócio</button>` : ''}</header>
       <div class="cv-msgs" id="cvmsgs">${bolhas || '<p class="muted" style="text-align:center;padding:20px">Sem mensagens.</p>'}</div>
       <footer class="cv-comp"><textarea disabled placeholder="O envio pelo CRM será ligado depois do teste com a Meta. Por enquanto, responda pelo WhatsApp ou pelo Kommo."></textarea><button class="btn pri" disabled>Enviar</button></footer></section>`;
   }
   function vPainel() {
     if (!st.sel) return '';
     const r = negocioDe(st.sel); const c = st.porFone.get(st.sel) || {};
-    if (!r) return `<aside class="cv-painel ${st.painel ? 'aberto' : ''}"><div class="panel"><h3>Sem negócio no CRM</h3><p class="small muted" style="margin:6px 0">Este telefone ainda não está ligado a nenhum negócio.</p><button class="btn pri" data-act="novo">Novo negócio</button></div></aside>`;
+    if (!r) return `<aside class="cv-painel ${st.painel ? 'aberto' : ''}"><div class="panel"><h3>Sem negócio no CRM</h3><p class="small muted" style="margin:6px 0">Este telefone ainda não está ligado a nenhum negócio.</p><button class="btn pri" data-act="novo" data-n="${esc(c.nome || '')}" data-w="${esc(st.sel)}">Novo negócio</button></div></aside>`;
     const e = C.etapa(r.e); const p = C.pipelines().find(x => x.id === r.p); const j = C.janela(r); const ck = C.checklist(r); const t = C.temp(r);
     return `<aside class="cv-painel ${st.painel ? 'aberto' : ''}">
-      <div class="panel"><div class="eyebrow">${esc(p ? p.nome : '')}</div><h3 style="margin:2px 0 6px">${esc(r.n || c.nome || 'Sem nome')}</h3>
+      <div class="panel"><div class="eyebrow">${esc(p ? p.nome : '')}</div><h3 style="margin:2px 0 6px"><a href="#" class="cv-link" data-act="ficha" data-id="${esc(r.id)}">${esc(r.n || c.nome || 'Sem nome')}</a></h3>
         <div class="row"><span class="dot t-${t}"></span><span class="small">${t}</span><span class="chip">${esc(e ? e.nome : '')}</span><span class="chip tag">${esc(r.g || 'A definir')}</span>${j ? `<span class="chip bad">janela até ${hora(j)}</span>` : '<span class="chip">fora da janela: só modelo aprovado</span>'}</div>
         <p class="small muted" style="margin:8px 0 0">Responsável: <b>${esc(r.r || '—')}</b>${r.c ? ' · ' + esc(r.c) : ''}</p>
         ${e && e.obj ? `<p class="small" style="margin:8px 0 0"><span class="muted">Objetivo da etapa:</span> ${esc(e.obj)}</p>` : ''}
