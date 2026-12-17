@@ -33,7 +33,7 @@
   async function carrega() {
     if (st.carregando) return; st.carregando = true;
     try {
-      const { data, error } = await sb().from('crm_wa_msgs').select('id,fone,dir,ts,tipo,texto,nome,origem,status').order('ts', { ascending: false }).limit(4000);
+      const { data, error } = await sb().from('crm_wa_msgs').select('id,fone,dir,ts,tipo,texto,nome,origem,status,autor').order('ts', { ascending: false }).limit(4000);
       if (error) throw error;
       for (const m of (data || []).reverse()) guarda(m);
       st.carregado = true;
@@ -49,7 +49,7 @@
   async function abre(fone) {
     st.sel = fone; st.fio = [...st.msgs.values()].filter(m => m.fone === fone).sort((a, b) => seg(a) - seg(b)); st.fundo = true; C.schedule();
     if (st.fioDe === fone) return; st.fioDe = fone;
-    const { data } = await sb().from('crm_wa_msgs').select('id,fone,dir,ts,tipo,texto,nome,origem,status').eq('fone', fone).order('ts', { ascending: false }).limit(400);
+    const { data } = await sb().from('crm_wa_msgs').select('id,fone,dir,ts,tipo,texto,nome,origem,status,autor').eq('fone', fone).order('ts', { ascending: false }).limit(400);
     if (data && st.sel === fone) { for (const m of data) if (!st.msgs.has(m.id)) st.msgs.set(m.id, m); st.fio = data.reverse(); st.fundo = true; C.schedule(); }
   }
 
@@ -80,7 +80,7 @@
     const c = st.porFone.get(st.sel) || { fone: st.sel, nome: '' }; const r = negocioDe(st.sel); let ultDia = '';
     const bolhas = st.fio.map(m => { const t = seg(m); const d = dia(t); const sep = d !== ultDia ? `<div class="cv-dia"><span>${d}</span></div>` : ''; ultDia = d;
       const tick = m.dir === 'out' ? `<span class="cv-tick ${m.status === 'read' ? 'lida' : ''}" title="${esc(m.status || 'enviada')}">${m.status === 'failed' ? '!' : m.status === 'delivered' || m.status === 'read' ? '✓✓' : '✓'}</span>` : '';
-      return `${sep}<div class="cv-b ${m.dir}"><div class="cv-txt">${m.texto ? esc(m.texto) : `<i class="muted">${esc(texto(m))}</i>`}</div><div class="cv-meta">${m.dir === 'out' && m.origem === 'app' ? 'pelo celular · ' : ''}${hora(t)} ${tick}</div></div>`; }).join('');
+      return `${sep}<div class="cv-b ${m.dir}"><div class="cv-txt">${m.texto ? esc(m.texto) : `<i class="muted">${esc(texto(m))}</i>`}</div><div class="cv-meta">${m.dir === 'out' && m.origem === 'app' ? 'pelo celular · ' : m.dir === 'out' && m.origem === 'kommo' && m.autor ? esc(m.autor) + ' · ' : ''}${hora(t)} ${tick}</div></div>`; }).join('');
     return `<section class="cv-fio"><header class="cv-top"><button class="btn sm cv-volta" data-cv="voltar" aria-label="Voltar para a lista">←</button>
         <div style="min-width:0"><b>${esc(nomeConv(c, r))}</b><div class="small muted">${esc(fmtFone(st.sel))}</div></div>
         <span class="grow"></span><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(st.sel)}">Abrir no WhatsApp</a>${r ? `<button class="btn sm cv-ficha-btn" data-cv="painel">Negócio</button>` : ''}</header>
@@ -109,7 +109,7 @@
     if (!st.carregado) { carrega(); return '<div class="panel">Carregando conversas…</div>'; }
     if (st.erro) return `<div class="panel">Não foi possível carregar as conversas (${esc(st.erro)}).</div>`;
     if (!st.porFone.size) return `<div class="top"><div><div class="eyebrow">WhatsApp</div><h1>Conversas</h1></div></div>
-      <div class="panel"><h2>Ainda sem mensagens</h2><p style="margin:8px 0">A tela está pronta, mas a ligação com a conta de WhatsApp na Meta ainda não foi feita. Quando ela for ligada, cada mensagem recebida e enviada aparece aqui em tempo real, ao lado do negócio do cliente.</p>
+      <div class="panel"><h2>Ainda sem mensagens</h2><p style="margin:8px 0">As conversas chegam pelo Kommo: cada mensagem nova aparece aqui em tempo real, ao lado do negócio do cliente, e o histórico entra conforme a importação avança.</p>
       <p class="small muted">Enquanto isso, o atendimento continua pelo WhatsApp e pelo Kommo, e a Fila do dia mostra quem está com a janela de 24 h aberta.</p></div>`;
     return `<div class="cv ${st.sel ? 'tem-sel' : ''}">${vLista()}${vFio()}${vPainel()}</div>`;
   }
