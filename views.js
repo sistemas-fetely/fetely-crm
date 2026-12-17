@@ -7,6 +7,8 @@
   const tempDot = r => `<span class="dot t-${C.temp(r)}" title="${C.temp(r)}"></span>`;
   const chipTag = r => `<span class="chip tag">${esc(r.g||'A definir')}</span>`;
   const chipSeg = r => { const g=C.seg(r); return `<span class="chip seg ${g.cls}" title="${esc(g.full)}">${esc(g.nome)}</span>`; };
+  const SAUDE={ok:['em dia','good'],atencao:['hora de recomprar','warn'],risco:['em risco','bad'],critico:['inativo','bad']};
+  const linhaCompras = r => { const c=C.compras(r); return c ? `${c.n} pedido${c.n>1?'s':''} · ${C.fmtR(c.t)} · último há ${c.dias} d` : ''; };
   const nomeDe = r => esc(r.n || r.em || 'Sem nome');
   const waLink = r => r.w ? `https://wa.me/${r.w.length<=11?'55':''}${r.w}` : '';
   const kommoLink = r => (r.k&&r.k.length) ? `https://${(S.cfg.kommo&&S.cfg.kommo.subdominio)||'thomer'}.kommo.com/leads/detail/${r.k[0]}` : '';
@@ -54,17 +56,18 @@
     <div class="panel scroll"><h2>Tempo parado na etapa</h2><p class="small muted" style="margin:2px 0 8px">Média de dias que os negócios abertos estão na etapa atual.</p><table><thead><tr><th>Pipeline</th><th>Etapa</th><th class="n">Negócios</th><th class="n">Dias (média)</th></tr></thead><tbody>${C.etapas().filter(e=>parado[e.id]).map(e=>`<tr><td>${esc(C.pipelines().find(p=>p.id===e.p)?.nome||'')}</td><td>${esc(e.nome)}</td><td class="n">${C.fmtN(parado[e.id].n)}</td><td class="n">${(parado[e.id].s/parado[e.id].n).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`; }
 
   /* ---------------- Central do dia (execução) ---------------- */
-  const FILAS=[['responder','Responder agora','Cliente escreveu e ainda não teve resposta'],['novos','Novos leads','Chegaram nos últimos 7 dias e ninguém atendeu'],['hoje','Follow-ups de hoje','Tarefas que vencem hoje'],['fechar','Perto de fechar','Seleção, call ou proposta em aberto'],['recompra','Recompra','Clientes na janela de recompra'],['vencidas','Vencidas','Tarefas atrasadas, das mais quentes para as mais frias'],['parados','Parados','Sem movimento na etapa além do limite e sem tarefa futura']];
+  const FILAS=[['responder','Responder agora','Cliente escreveu e ainda não teve resposta'],['novos','Novos leads','Chegaram nos últimos 7 dias e ninguém atendeu'],['hoje','Follow-ups de hoje','Tarefas que vencem hoje'],['fechar','Perto de fechar','Seleção, call ou proposta em aberto'],['recompra','Recompra','Clientes que já passaram do ciclo de compra, do maior para o menor'],['vencidas','Vencidas','Tarefas atrasadas, das mais quentes para as mais frias'],['parados','Parados','Sem movimento na etapa além do limite e sem tarefa futura']];
   function filas(quem){ const ini=C.now(), fim=C.fimDeHoje(); const f={responder:[],novos:[],hoje:[],fechar:[],recompra:[],vencidas:[],parados:[]};
-    for (const r of S.rows.values()){ if (r.z) continue; const e=C.etapa(r.e); if (!e || e.tipo!=='aberta') continue; if (quem && r.r!==quem && !(r.tk && r.tk.d===quem)) continue;
+    for (const r of S.rows.values()){ if (r.z) continue; const e=C.etapa(r.e); if (!e) continue; if (quem && r.r!==quem && !(r.tk && r.tk.d===quem)) continue;
+      const cp=C.compras(r); if (cp ? (cp.saude==='atencao'||cp.saude==='risco') : r.e==='carteira_janela') f.recompra.push(r);
+      if (e.tipo!=='aberta') continue;
       const ag=C.aguardando(r); if (ag) f.responder.push(r);
       if (!ag && C.status(r).id==='novo' && (r.cr||r.d||0)>ini-7*C.DAY) f.novos.push(r);
       if (r.tk){ if (r.tk.v<ini) f.vencidas.push(r); else if (r.tk.v<=fim) f.hoje.push(r); }
       if (!e.lote && String(e.balde||'').startsWith('4')) f.fechar.push(r);
-      if (r.e==='carteira_janela') f.recompra.push(r);
       if (C.parado(r) && !(r.tk && r.tk.v>=ini)) f.parados.push(r); }
     f.responder.sort((a,b)=>a.u-b.u); f.novos.sort((a,b)=>(b.cr||b.d||0)-(a.cr||a.d||0)); f.hoje.sort((a,b)=>a.tk.v-b.tk.v);
-    f.fechar.sort((a,b)=>(b.v||0)-(a.v||0) || ((a.tk?a.tk.v:9e12)-(b.tk?b.tk.v:9e12))); f.recompra.sort((a,b)=>(a.d||0)-(b.d||0));
+    f.fechar.sort((a,b)=>(b.v||0)-(a.v||0) || ((a.tk?a.tk.v:9e12)-(b.tk?b.tk.v:9e12))); { const vis=new Set(); f.recompra=f.recompra.sort((a,b)=>((b.cp&&b.cp.t)||0)-((a.cp&&a.cp.t)||0) || (b.a||0)-(a.a||0)).filter(r=>{ const k=String(r.w||r.id).replace(/\D/g,'').slice(-8)||r.id; if (vis.has(k)) return false; vis.add(k); return true; }); }
     f.vencidas.sort((a,b)=>TR[C.temp(a)]-TR[C.temp(b)] || b.tk.v-a.tk.v); f.parados.sort((a,b)=>(a.d||0)-(b.d||0)); return f; }
   function vFila(){ const quem = ui.fila.quem ?? (S.eu||''); const f=filas(quem);
     if (!ui.fila.tab || !f[ui.fila.tab]) ui.fila.tab=(FILAS.find(x=>f[x[0]].length)||FILAS[0])[0];
@@ -79,6 +82,7 @@
   function filaItem(r){ const e=C.etapa(r.e); const open=ui.fila.open===r.id; const j=C.janela(r); const ag=C.aguardando(r);
     return `<div class="item"><div style="min-width:0"><div class="row">${tempDot(r)}<b><a href="#" data-act="ficha" data-id="${esc(r.id)}" style="color:inherit">${nomeDe(r)}</a></b>${chipSeg(r)}<span class="chip">${esc(e?.nome||'')}</span>${ag?`<span class="chip bad">aguardando há ${C.ha(ag)}</span>`:''}${j?`<span class="chip bad">janela até ${new Date(j*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}${(r.tq||0)?`<span class="chip warn">toque ${r.tq+1}</span>`:''}${r.v?`<span class="chip">${C.fmtR(r.v)}</span>`:''}</div>
       <div class="small" style="margin-top:3px">${r.tk?`${esc(r.tk.t)} <span class="muted">· ${esc(r.tk.tp||'')} · ${esc(r.tk.d||'')} · </span>${due(r.tk)}`:'<span class="late">sem próxima ação</span>'}${r.r?'':' · <span class="late">sem responsável</span>'}<span class="muted"> · ${C.diasEtapa(r)} d na etapa${r.c?' · '+esc(r.c):''}</span></div>
+      ${C.compras(r)?`<div class="small" style="margin-top:2px"><b>${esc(linhaCompras(r))}</b><span class="muted"> · ciclo ${C.compras(r).medido?'médio':'padrão'} de ${C.compras(r).ciclo} d</span></div>`:''}
       ${open?painelAtender(r,j):''}</div>
       <div><button class="btn ${open?'':'pri'} sm" data-act="filaAbrir" data-id="${esc(r.id)}">${open?'Fechar':'Atender'}</button></div></div>`; }
   function painelAtender(r,j){ const txt=ui.fila.msg[r.id]; const wa=waLink(r), kl=kommoLink(r);
@@ -95,12 +99,12 @@
     return t; }
 
   /* ---------------- Clientes (lista) ---------------- */
-  const CLI_ORD=[['ativ','Atividade mais recente'],['msg','Última mensagem do cliente'],['valor','Maior valor'],['entrada','Entrada mais recente'],['nome','Nome (A–Z)']];
+  const CLI_ORD=[['ativ','Atividade mais recente'],['msg','Última mensagem do cliente'],['valor','Maior valor'],['compras','Quem mais comprou'],['entrada','Entrada mais recente'],['nome','Nome (A–Z)']];
   function vClientes(){ const k=ui.cli; const rows=rowsAll(); const q=k.q.trim().toLowerCase(), dg=q.replace(/\D/g,'');
     const base=rows.filter(r => (!k.seg||(r.g||'A definir')===k.seg) && (!k.p||r.p===k.p) && (!k.resp||(k.resp==='—'?!r.r:r.r===k.resp)) &&
       (!q || (r.n||'').toLowerCase().includes(q) || (r.em||'').toLowerCase().includes(q) || (r.c||'').toLowerCase().includes(q) || (dg.length>3 && (r.w||'').includes(dg))));
     const cnt={}; for (const r of base){ const s=C.status(r).id; cnt[s]=(cnt[s]||0)+1; }
-    const ord={ativ:(a,b)=>(b.a||0)-(a.a||0), msg:(a,b)=>(b.u||0)-(a.u||0), valor:(a,b)=>(b.v||0)-(a.v||0), entrada:(a,b)=>entrada(b)-entrada(a), nome:(a,b)=>String(a.n||'').localeCompare(String(b.n||''),'pt-BR')}[k.ord]||((a,b)=>(b.a||0)-(a.a||0));
+    const ord={compras:(a,b)=>((b.cp&&b.cp.t)||0)-((a.cp&&a.cp.t)||0), ativ:(a,b)=>(b.a||0)-(a.a||0), msg:(a,b)=>(b.u||0)-(a.u||0), valor:(a,b)=>(b.v||0)-(a.v||0), entrada:(a,b)=>entrada(b)-entrada(a), nome:(a,b)=>String(a.n||'').localeCompare(String(b.n||''),'pt-BR')}[k.ord]||((a,b)=>(b.a||0)-(a.a||0));
     const l=base.filter(r=>!k.st||C.status(r).id===k.st).sort(ord); const resps=[...new Set(rows.map(r=>r.r).filter(Boolean))].sort();
     return `<div class="top"><div><div class="eyebrow">Quem é, em que momento está e o que falta fazer</div><h1>Clientes</h1></div><button class="btn pri" data-act="novo">Novo negócio</button></div>
     <div class="tabs"><button class="${!k.st?'on':''}" data-act="cliSt" data-id="">Todos <span class="small">(${C.fmtN(base.length)})</span></button>${C.STATUS.map(([id,nome])=>`<button class="${k.st===id?'on':''}" data-act="cliSt" data-id="${id}">${nome} <span class="small">(${C.fmtN(cnt[id]||0)})</span></button>`).join('')}</div>
@@ -109,12 +113,12 @@
       <select data-ch="cliP" aria-label="Pipeline">${opt('',k.p,'Todos os pipelines')}${C.pipelines().map(p=>opt(p.id,k.p,p.nome)).join('')}</select>
       <select data-ch="cliResp" aria-label="Responsável">${opt('',k.resp,'Todos os responsáveis')}${opt('—',k.resp,'Sem responsável')}${resps.map(t=>opt(t,k.resp)).join('')}</select>
       <select data-ch="cliOrd" aria-label="Ordenar">${CLI_ORD.map(([v,t])=>opt(v,k.ord,'Ordem: '+t)).join('')}</select></div>
-    <div class="panel scroll" style="padding:0"><table class="cli"><thead><tr><th>Cliente</th><th>Segmento</th><th>Status</th><th>Pipeline · etapa</th><th>Responsável</th><th>Cliente falou</th><th>Próxima ação</th><th class="n">Valor</th></tr></thead><tbody>
+    <div class="panel scroll" style="padding:0"><table class="cli"><thead><tr><th>Cliente</th><th>Segmento</th><th>Status</th><th>Pipeline · etapa</th><th>Responsável</th><th>Cliente falou</th><th>Próxima ação</th><th>Compras</th><th class="n">Valor</th></tr></thead><tbody>
       ${l.slice(0,k.lim).map(r=>{ const e=C.etapa(r.e); const st=C.status(r); const ag=C.aguardando(r); const pp=C.pipelines().find(p=>p.id===r.p);
         return `<tr data-act="ficha" data-id="${esc(r.id)}"><td><div class="row" style="flex-wrap:nowrap">${tempDot(r)}<div style="min-width:0"><b>${nomeDe(r)}</b>${r.em&&r.em!==r.n?`<div class="small muted">${esc(r.em)}</div>`:''}${r.c?`<div class="small muted">${esc(r.c)}</div>`:''}</div></div></td>
           <td>${chipSeg(r)}</td><td><span class="chip st ${st.cls}">${st.nome}</span></td><td><span class="small muted">${esc((pp?.nome||'').split(' · ')[0])}</span><br>${esc(e?.nome||'')}<span class="small muted"> · ${C.diasEtapa(r)} d</span></td>
           <td>${r.r?esc(r.r):'<span class="late small">sem responsável</span>'}</td><td class="nowrap">${r.u?`${C.ha(r.u)}${ag?'<br><span class="late small">aguardando resposta</span>':''}`:'<span class="muted">—</span>'}</td>
-          <td>${r.tk?`<span class="small">${esc(r.tk.t)}</span><br><span class="small">${due(r.tk)}</span>`:(C.semTarefa(r)?'<span class="late small">sem próxima ação</span>':'<span class="muted">—</span>')}</td><td class="n">${r.v?C.fmtR(r.v):''}</td></tr>`; }).join('')||'<tr><td colspan="8" class="muted" style="padding:14px">Nenhum cliente neste filtro.</td></tr>'}</tbody></table></div>
+          <td>${r.tk?`<span class="small">${esc(r.tk.t)}</span><br><span class="small">${due(r.tk)}</span>`:(C.semTarefa(r)?'<span class="late small">sem próxima ação</span>':'<span class="muted">—</span>')}</td><td class="nowrap">${(()=>{ const c=C.compras(r); return c?`<span class="small"><b>${c.n}</b> · ${C.fmtR(c.t)}</span><br><span class="small muted">há ${c.dias} d</span>`:'<span class="muted">—</span>'; })()}</td><td class="n">${r.v?C.fmtR(r.v):''}</td></tr>`; }).join('')||'<tr><td colspan="9" class="muted" style="padding:14px">Nenhum cliente neste filtro.</td></tr>'}</tbody></table></div>
     ${l.length>k.lim?`<div><button class="btn" data-act="cliMais">Mostrar mais (${C.fmtN(l.length-k.lim)})</button></div>`:''}`; }
 
   /* ---------------- Pipelines (kanban) ---------------- */
@@ -156,6 +160,7 @@
       <div class="nm">${tempDot(r)}<span class="t">${nomeDe(r)}</span>${r.v?`<span class="val">${C.fmtR(r.v)}</span>`:''}</div>
       ${emp||r.c?`<div class="small muted ell">${[emp,r.c].filter(Boolean).map(esc).join(' · ')}</div>`:''}
       <div class="row tight">${chipSeg(r)}${r.o&&r.o!=='Kommo'?`<span class="chip">${esc(r.o)}</span>`:''}${r.f?'<span class="chip good" title="Preencheu o formulário">form</span>':''}${j?'<span class="chip bad" title="Janela de 24 h aberta: mensagem livre">24 h</span>':''}${(r.tq||0)?`<span class="chip warn" title="Toques sem resposta">toque ${r.tq}</span>`:''}</div>
+      ${C.compras(r)?`<div class="small compras s-${C.compras(r).saude}">${esc(linhaCompras(r))}</div>`:''}
       ${ag?`<div class="small late"><b>Aguardando resposta</b> · há ${C.ha(ag)}</div>`:r.tk?`<div class="small ell2"><span class="muted">${esc(r.tk.t)} · </span>${due(r.tk)}</div>`:(sem?'<div class="small late"><b>Sem próxima ação</b></div>':'')}
       ${dt?`<div class="small muted">${esc(dt)}</div>`:''}
       <div class="card-ft">${r.r?`<span class="av" title="Responsável: ${esc(r.r)}">${esc(C.iniciais(r.r))}</span>`:'<span class="av no" title="Sem responsável">?</span>'}<span class="${pr===2?'late':pr?'warnc':''}" title="Dias nesta etapa">${C.diasEtapa(r)} d na etapa</span>${r.u?`<span title="Última mensagem do cliente">cliente há ${C.ha(r.u)}</span>`:''}${ck.total?`<span class="pg ${ck.falta.length?'':'ok'}" title="Dados da etapa preenchidos: ${feito} de ${ck.total}"><i style="width:${Math.round(feito/ck.total*100)}%"></i></span>`:''}</div></article>`; }
@@ -189,6 +194,7 @@
     const alertas=[ag?`Cliente aguardando resposta há ${C.ha(ag)}`:'', !r.r&&C.aberto(r)?'Sem responsável':'', C.semTarefa(r)?'Sem próxima ação':'', r.tk&&r.tk.v<C.now()?'Tarefa atrasada':'', pr?`Parado há ${C.diasEtapa(r)} dias nesta etapa`:''].filter(Boolean);
     const fatos=[['Responsável',r.r||'—'],['Origem',r.o||'—'],['Entrou em',C.fmtD(r.cr||r.d)],['Nesta etapa há',C.diasEtapa(r)+' d'],['Cliente falou',r.u?'há '+C.ha(r.u):'—'],['Respondemos',r.uf?'há '+C.ha(r.uf):'—'],['Valor',r.v?C.fmtR(r.v):'—'],
       ...FATOS.map(C.campo).filter(c=>c && !C.vazio(C.valorCampo(r,c))).map(c=>{ const v=C.valorCampo(r,c); return [c.nome, Array.isArray(v)?v.join(', '):c.tipo==='date'?String(v).split('-').reverse().join('/'):/valor/i.test(c.id)?C.fmtR(v):v]; })];
+    const cp=C.compras(r); const pCompras=()=>cp?`<div class="panel"><div class="row" style="justify-content:space-between"><h3>Compras</h3><span class="chip ${SAUDE[cp.saude][1]}">${SAUDE[cp.saude][0]}</span></div><div class="fatos">${[['Pedidos',cp.n],['Total comprado',C.fmtR(cp.t)],['Ticket médio',C.fmtR(cp.ticket)],['Primeiro pedido',C.fmtD(cp.pri)],['Último pedido',C.fmtD(cp.ult)+' · há '+cp.dias+' d'],[cp.medido?'Ciclo médio':'Ciclo padrão',cp.ciclo+' d'],['Posição no ciclo',Math.round(cp.x*100)+'%']].map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Pedidos do SNCF (${esc(cp.canal)}), sem cancelados. Até 100% do ciclo está em dia; até 125%, hora de recomprar; até 150%, em risco; acima disso, inativo.</p></div>`:'';
     const TABS=[['resumo','Resumo'],['dados','Dados do cliente'],['conversa','Conversa'],['historico','Histórico']];
     const pResumo=()=>`
       <div class="panel"><div class="row" style="justify-content:space-between"><h3>Próxima ação</h3><button class="btn sm" data-act="fichaNova">${f.nova?'Cancelar':'Outra tarefa'}</button></div>
@@ -197,6 +203,7 @@
       ${ck.falta.length?`<div class="panel guia"><div class="row" style="justify-content:space-between"><h3>Para avançar desta etapa</h3><span class="chip warn">faltam ${ck.falta.length} de ${ck.total}</span></div>${e?.saida?`<p class="small muted" style="margin:4px 0 0">Avança quando: ${esc(e.saida)}</p>`:''}<div class="fields" style="margin-top:10px">${ck.falta.map(c=>campoHtml(r,c,true)).join('')}</div></div>`
         :(prox&&C.aberto(r)?`<div class="panel guia ok"><div class="row" style="justify-content:space-between"><div><h3>Etapa completa</h3><p class="small muted" style="margin:2px 0 0">${ck.total?'Todos os dados desta etapa estão preenchidos.':'Esta etapa não exige dados.'}</p></div><button class="btn pri" data-act="fichaAvancar" data-id="${esc(prox.id)}">Avançar para ${esc(prox.nome)}</button></div></div>`:'')}
       ${(e?.atividades||[]).length?`<div class="panel steps"><h3>Atividades desta etapa</h3>${e.atividades.map((a,i)=>`<label><input type="checkbox" data-passo="${i}" ${passos.includes(i)?'checked':''} ${neg?'':'disabled'}><span>${esc(a)}</span></label>`).join('')}</div>`:''}
+      ${pCompras()}
       <div class="panel"><h3>Em resumo</h3><div class="fatos">${fatos.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>
       ${det&&det.at?`<div class="panel"><h3>Leitura do atendimento</h3><p style="margin:6px 0">${esc(det.at.resumo||'')}</p>${det.at.acao?`<p class="small"><b>Próxima ação sugerida:</b> ${esc(det.at.acao)}</p>`:''}${det.at.trava?`<p class="small"><b>Trava:</b> ${esc(det.at.trava)}</p>`:''}${(det.at.sab||[]).length?`<p class="small muted">Sabemos: ${det.at.sab.map(esc).join(' · ')}</p>`:''}${(det.at.ele||[]).length?`<p class="small muted">Ele já viu: ${det.at.ele.map(esc).join(' · ')}</p>`:''}</div>`:''}
       <div class="panel"><h3>Notas</h3><p class="small muted" style="margin:2px 0 6px">Só o que ajuda a vender. Nada de saúde, luto, vida pessoal ou finanças pessoais do cliente.</p><textarea id="notas" ${neg?'':'disabled'}>${esc(neg?neg.notas||'':'')}</textarea></div>`;

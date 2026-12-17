@@ -26,7 +26,7 @@ const CRM = (() => {
   const campos = () => S.cfg.campos?.campos || [];
   const campo = id => campos().find(c => c.id===id);
   const geral = () => S.cfg.geral || {};
-  const regras = () => Object.assign({toques:3,quente:7,morno:30,frio:90,domingo:true,autoVarejo:true,parado:10,espera:3}, geral().regras||{});
+  const regras = () => Object.assign({toques:3,quente:7,morno:30,frio:90,domingo:true,autoVarejo:true,parado:10,espera:3,ciclo:60}, geral().regras||{});
   const pessoas = () => (geral().responsaveis||[]).filter(r => r.ativo!==false).map(r => r.nome);
   const escritaKommo = () => !!(geral().kommo && geral().kommo.escrita);
 
@@ -63,9 +63,14 @@ const CRM = (() => {
   const SEG = {'Lojista (CNPJ)':['Lojista','s-loj'],'Decorador / Cerimonialista':['Decorador','s-dec'],'Revenda sem CNPJ':['Revenda','s-rev'],'Consumidor final (B2C)':['Consumidor','s-b2c'],'Outros':['Outros','s-out']};
   function seg(r){ const g=r.g||'A definir'; const s=SEG[g]; if (s) return {nome:s[0], cls:s[1], full:g}; return g==='A definir' ? {nome:'Sem segmento', cls:'s-nd', full:g} : {nome:g, cls:'s-out', full:g}; }
   /* O status é do cliente (onde ele está na relação com a Fetély), não da negociação. */
-  const STATUS = [['novo','Lead novo'],['lead','Lead em contato'],['neg','Em negociação'],['cliente','Cliente ativo'],['recompra','Hora de recomprar'],['sac','Em atendimento (SAC)'],['reativ','Em reativação'],['inativo','Cliente inativo'],['perdido','Perdido']];
+  const STATUS = [['novo','Lead novo'],['lead','Lead em contato'],['neg','Em negociação'],['cliente','Cliente ativo'],['recompra','Hora de recomprar'],['risco','Cliente em risco'],['sac','Em atendimento (SAC)'],['reativ','Em reativação'],['inativo','Cliente inativo'],['perdido','Perdido']];
   const stObj = id => ({id, nome:(STATUS.find(x=>x[0]===id)||[id,id])[1], cls:'st-'+id});
+  /* Compras reais do cliente (vindas do SNCF, campo cp). Saúde pela régua do ciclo: até 100% ok, até 125% atenção, até 150% risco, acima crítico. */
+  function compras(r){ const c=r.cp; if (!c || !c.n) return null; const dias=Math.max(0, Math.floor((now()-c.ult)/DAY));
+    const ciclo = c.n>=2 && c.ult>c.pri ? Math.max(15, Math.round((c.ult-c.pri)/DAY/(c.n-1))) : regras().ciclo; const x=dias/ciclo;
+    return {n:c.n, t:c.t||0, ult:c.ult, pri:c.pri, canal:c.c||'', dias, ciclo, medido:c.n>=2 && c.ult>c.pri, ticket:(c.t||0)/c.n, x, saude: x<=1?'ok':x<=1.25?'atencao':x<=1.5?'risco':'critico'}; }
   function status(r){ const e=etapa(r.e); if (!e) return stObj('lead'); const b=String(e.balde||'');
+    const cp=compras(r); if (cp && !(r.p==='sac' && e.tipo==='aberta')) return stObj({ok:'cliente',atencao:'recompra',risco:'risco',critico:'inativo'}[cp.saude]);
     if (r.p==='sac') return stObj(e.tipo==='aberta'?'sac':'cliente');
     if (r.p==='carteira') return stObj(e.tipo==='perdido'?'inativo':e.id==='carteira_janela'?'recompra':'cliente');
     if (r.p==='reativacao') return stObj(e.tipo==='perdido'?'perdido':e.tipo==='ganho'?'lead':'reativ');
@@ -194,6 +199,6 @@ const CRM = (() => {
     S.ready=true; CRM.render(); carrega(); }
 
   return { S, $, esc, now, DAY, uid, BALDES, NCH, chunkOf, fmtD, fmtDH, fmtN, fmtR, ls, toast, etapas, pipelines, etapa, etapasDe, campos, campo, geral, regras, pessoas,
-    escritaKommo, seg, status, STATUS, aguardando, diasEtapa, parado, ha, iniciais, prazo, ajustaDia, fimDeHoje, inicioDeHoje, temp, janela, aberto, semTarefa, valorCampo, vazio, faltando, checklist, donoDe, cadenciaDe, modelo, textoModelo,
+    escritaKommo, seg, compras, status, STATUS, aguardando, diasEtapa, parado, ha, iniciais, prazo, ajustaDia, fimDeHoje, inicioDeHoje, temp, janela, aberto, semTarefa, valorCampo, vazio, faltando, checklist, donoDe, cadenciaDe, modelo, textoModelo,
     upsert, saveRow, getNeg, saveNeg, getDet, criarTarefa, concluirTarefa, podeMover, mover, salvarCampo, novoNegocio, schedule, start, falha, render(){}, semanaId, mesId };
 })();
